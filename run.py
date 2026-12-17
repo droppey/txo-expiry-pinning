@@ -10,8 +10,8 @@ import sys
 
 import pandas as pd
 
-from study import net, options
-from study.config import DATA_END, FETCH_END
+from study import measure, net, options, stats
+from study.config import DATA_END, FETCH_END, REFORM, SETTLE_SHARE, SETTLE_TOL
 
 FIRST_YEAR = 2012  # weekly TXO was first listed in 2012-11
 
@@ -42,6 +42,60 @@ def fetch() -> None:
             print(f"盤中 {i}/{len(wanted)} 天", flush=True)
 
 
+def build_days() -> pd.DataFrame:
+    """One row per study day: K*, the 13:00–13:30 path and every exclusion flag. Rebuilt from the cache each run."""
+    oi, exp, days = load_options()
+    by_date = dict(tuple(oi.groupby("date")))
+    fsp = exp.groupby("date")["fsp"].first()
+    rows = []
+    for day in study_days(oi, days):
+        prev = days[days < day][-1]
+        _, contracts = options.nearest(day, exp)
+        book = options.prior_oi(day, contracts, by_date.get(prev, oi.iloc[:0]), days)
+        prev_close = net.intraday(f"{prev:%Y-%m-%d}")[-1][1]
+        row = measure.day_row(day, day in fsp.index, book, prev_close, net.intraday(f"{day:%Y-%m-%d}"))
+        rows.append(row | {"fsp": fsp.get(day, float("nan"))})
+    table = pd.DataFrame(rows)
+    table["low_oi"] = measure.flag_low_oi(table)
+    return table
+
+
+def check_contracts(oi: pd.DataFrame, exp: pd.DataFrame, days: pd.DatetimeIndex) -> None:
+    """Every expiry date is a trading day, and every contract trades for the last time on its expiry date."""
+    last = oi.groupby("contract")["date"].max()
+    for date, contract in exp.loc[exp["date"] <= days[-1], ["date", "contract"]].itertuples(index=False):
+        if date not in days:
+            raise ValueError(f"結算日 {date:%Y-%m-%d}（{contract}）不是交易日")
+        if last.get(contract) != date:
+            raise ValueError(f"{contract} 最後出現在 {last.get(contract)}，結算價表寫 {date:%Y-%m-%d}")
+
+
+def check(days: pd.DataFrame) -> None:
+    """Own settlement mean vs the official price, and the expiry calendar. Looks at no result."""
+    e = days[days["expiry"]]
+    off = (e["s"] - e["fsp"]).abs() > SETTLE_TOL
+    if 1 - off.mean() < SETTLE_SHARE:
+        worst = e.loc[off, ["date", "s", "fsp"]].head(10).to_string(index=False)
+        raise ValueError(f"自己算的結算價和官方差超過 {SETTLE_TOL} 點的有 {off.mean():.1%}：\n{worst}")
+    per_year = e.groupby(e["date"].dt.year).size()
+    for year in range(2013, 2025):
+        if not 48 <= per_year.get(year, 0) <= 56:
+            raise ValueError(f"{year} 年有 {per_year.get(year, 0)} 個結算日")
+    post = days[days["date"] >= REFORM].assign(week=lambda d: stats.week_ids(d["date"]))
+    weeks = post.groupby("week").agg(n=("date", "size"), exp=("expiry", "sum"))
+    full = weeks[weeks["n"] == 5]
+    if (full["exp"] != 2).mean() > .1:
+        raise ValueError(f"週五週選上市後，完整的週裡有 {(full['exp'] != 2).sum()}/{len(full)} 週不是 2 個結算日")
+    for name, flag in (("盤中資料有缺口", "gap_flag"), ("前一天沒有未平倉", "missing_oi"), ("未平倉太少", "low_oi")):
+        print(f"排除（{name}）：結算日 {int(days.loc[days['expiry'], flag].sum())} 天，"
+              f"平常日 {int(days.loc[~days['expiry'], flag].sum())} 天")
+    print(f"檢查通過：{len(e)} 個結算日，結算價差 ≤ {SETTLE_TOL} 點的比例 {1 - off.mean():.1%}")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["fetch"]:
         fetch()
+    elif sys.argv[1:] == ["check"]:
+        oi, exp, days = load_options()
+        check_contracts(oi, exp, days)
+        check(build_days())
