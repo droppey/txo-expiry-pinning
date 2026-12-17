@@ -93,3 +93,10 @@ def test_start_day_after_first_weekly():
                         row("2012/11/29", "201212W1", 7500, "買權", "1")])
     days = options.trading_days(oi)
     assert options.start_day(oi, days) == T("2012-11-29")
+
+
+def test_parse_unpadded_dates_and_16_columns():
+    # 2012 files: "2012/1/2" and no 是否因訊息面暫停交易 / 交易時段 columns
+    raw = ["2012/1/2", "TXO", "201201W1", "7000", "賣權", "0", "0", "0", "0", "0", "12", "7", "0", "0", "0", "0"]
+    got = options.parse([raw]).iloc[0]
+    assert got.date == T("2012-01-02") and got.oi == 7 and got.cp == "P"

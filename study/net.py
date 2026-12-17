@@ -53,13 +53,19 @@ def _write(cache: Path, data: bytes) -> None:
 
 def _option_csv(body: bytes, what: str) -> list[list[str]]:
     if body[:2] == b"PK":
-        with zipfile.ZipFile(io.BytesIO(body)) as z:
-            body = z.read(z.namelist()[0])
-    # csv, not pandas: yearly files have one more field per row than in the header
-    rows = [r for r in csv.reader(io.StringIO(body.decode("cp950", "replace"))) if len(r) > 1]
-    if not rows or rows[0][0].strip() != "交易日期":
-        raise RuntimeError(f"TAIFEX {what}: the reply is not an option price file")
-    return [r for r in rows[1:] if r[1].strip() == "TXO" and r[17].strip() == "一般"]
+        with zipfile.ZipFile(io.BytesIO(body)) as z:  # from 2016 one csv per month, some months in two
+            parts = [z.read(name) for name in sorted(z.namelist())]
+    else:
+        parts = [body]
+    out = []
+    for part in parts:
+        # csv, not pandas: yearly files have one more field per row than in the header
+        rows = [r for r in csv.reader(io.StringIO(part.decode("cp950", "replace"))) if len(r) > 1]
+        if not rows or rows[0][0].strip() != "交易日期":
+            raise RuntimeError(f"TAIFEX {what}: the reply is not an option price file")
+        # Files before the 2017 night session have no 交易時段 column: every row is the regular session.
+        out += [r for r in rows[1:] if r[1].strip() == "TXO" and (len(r) <= 17 or r[17].strip() == "一般")]
+    return out
 
 
 def option_rows(year: int | None = None, month: tuple[int, int] | None = None) -> list[list[str]]:

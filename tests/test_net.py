@@ -80,6 +80,28 @@ def test_option_rows_keeps_txo_regular_session_only(tmp_raw, fake_download):
     assert len(rows) == 1 and rows[0][1] == "TXO" and rows[0][17] == "一般"
 
 
+HEADER16 = "交易日期,契約,到期月份(週別),履約價,買賣權,開盤價,最高價,最低價,收盤價,成交量,結算價,未沖銷契約數,最後最佳買價,最後最佳賣價,歷史最高價,歷史最低價"
+
+
+def test_option_rows_reads_every_file_in_the_zip(tmp_raw, fake_download):
+    # From 2016 the yearly zip holds one csv per month (some months split in two).
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for m in (1, 2):
+            z.writestr(f"2016_opt_{m}.csv", (HEADER + f"\r\n2016/{m}/4,TXO,20160{m},8000,買權,-,-,-,-,0,1,3,-,-,-,-,,一般,-,-,").encode("cp950"))
+    fake_download(buf.getvalue())
+    assert [r[0] for r in net.option_rows(year=2016)] == ["2016/1/4", "2016/2/4"]
+
+
+def test_option_rows_without_session_column_are_regular(tmp_raw, fake_download):
+    # Before the 2017 night session the files have no 交易時段 column.
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("2012_opt.csv", (HEADER16 + "\r\n2012/11/28,TXO,201212W1,7500,買權,0,0,0,0,0,12,7,0,0,0,0").encode("cp950"))
+    fake_download(buf.getvalue())
+    assert len(net.option_rows(year=2012)) == 1
+
+
 def test_option_rows_month_query(tmp_raw, fake_download):
     calls = fake_download((HEADER + "\r\n2026/02/03,TXO,202602W1,30000,賣權,1,1,1,1,1,1,9,-,-,-,-,,一般,-,-,").encode("cp950"))
     rows = net.option_rows(month=(2026, 2))
