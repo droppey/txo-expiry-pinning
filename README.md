@@ -2,7 +2,7 @@
 
 交易員常說，選擇權結算日的加權指數會被「釘」在未平倉最多的履約價附近。台指選擇權的結算價是 13:00 到 13:30 的平均，所以要拉也只能在這半小時裡拉。這個研究用 2012–2026 年的盤中指數和每日未平倉檢驗這個說法。
 
-結果網站：發布後補上。
+**結果網站：<https://droppey.github.io/txo-expiry-pinning/>**
 
 ## 結論
 
@@ -44,7 +44,7 @@
 
 ## 論文
 
-英文 working paper：[`site/txo-expiry-pinning.pdf`](site/txo-expiry-pinning.pdf)。內容和網站是同一份結果，另外加上文獻和方法細節。論文裡的數字全部從 `results/results.json` 和 `results/mde.json` 讀進來，結論句旁邊有檢查，結果改變時編譯會失敗。
+英文 working paper：[`site/txo-expiry-pinning.pdf`](site/txo-expiry-pinning.pdf)（[線上版](https://droppey.github.io/txo-expiry-pinning/txo-expiry-pinning.pdf)）。內容和網站是同一份結果，另外加上文獻和方法細節。論文裡的數字全部從 `results/results.json` 和 `results/mde.json` 讀進來，結論句旁邊有檢查，結果改變時編譯會失敗。
 
 ## 怎麼跑
 
