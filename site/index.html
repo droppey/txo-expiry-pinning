@@ -253,7 +253,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
   <section aria-labelledby="h1">
     <h2 id="h1">怎麼量：拿一個結算日當例子</h2>
-    <p class="lead">期交所把 13:00:00 到 13:25:00 的每一筆指數，加上 13:30 的收盤，取簡單平均，當作結算價。13:25 以後是收盤集合競價，指數停住不動。如果有人想把結算價推向某個履約價，就得在這半小時裡推。</p>
+    <p class="lead">期交所把 13:00 之後到 13:25 的每一筆指數，加上 13:30 的收盤，取簡單平均，當作結算價。13:25 以後是收盤集合競價，指數停住不動。如果有人想把結算價推向某個履約價，就得在這半小時裡推。</p>
     <figure class="exhibit" id="fig1">
       <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">圖 1</span><span id="fig1-title">一個結算日 12:55 到 13:30 的加權指數</span></span><span class="unit">單位：點</span></figcaption>
       <div class="chart" id="c1"></div>
@@ -342,6 +342,11 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     <ul>
       <li>改制日：原本寫 2025-06-27，那是星期五週選的上市日。對帳時發現那天和下一個星期五都沒有契約到期，第一個星期五結算日是 2025-07-11，所以改用這天。</li>
       <li>結算日的檢查：原本要求改制後每週剛好兩個結算日。國慶、勞動節、端午這類星期五放假的週，結算會順延到下週一，那週就有三個。改成照「遇休市順延到下一個交易日」的規則逐日比對，結果完全吻合。</li>
+    </ul>
+
+    <h3>看到結果之後改過的地方</h3>
+    <ul>
+      <li>結算價的時段：原本把 13:00:00 那一筆也算進平均。寫論文時查期交所的規則原文，是「13:00（不含）至 13:25（含）」。改過之後，自己算的結算價四捨五入，跟官方 795 天全部一模一樣；改之前只有約九成三一樣。所有數字都重算，結論沒有變，數字只在小數第三位動。</li>
     </ul>
 
     <h3>資料</h3>

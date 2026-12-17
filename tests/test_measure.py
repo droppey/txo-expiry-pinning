@@ -51,12 +51,13 @@ def test_concentration():
 
 
 def test_settlement_mean_15s_and_5s():
-    # 13:00:00..13:25:00 at 15 s = 101 ticks of 10, close 30 → (101*10 + 30) / 102
-    assert measure.settlement_mean(ticks(15, close=30.0, values=[10.0] * 101)) == pytest.approx((1010 + 30) / 102)
+    # 期交所規則：13:00（不含）到 13:25（含），加最後一筆收盤指數
+    # 15 s: 13:00:15..13:25:00 = 100 ticks of 10, close 30 → (100*10 + 30) / 101
+    assert measure.settlement_mean(ticks(15, close=30.0, values=[10.0] * 101)) == pytest.approx((1000 + 30) / 101)
     five = ticks(5, start="12:59:55", end="13:29:55", values=[float(i) for i in range(361)], close=500.0)
-    inside = [v for t, v in five if "13:00:00" <= t <= "13:25:00"]
-    assert len(inside) == 301
-    assert measure.settlement_mean(five) == pytest.approx((sum(inside) + 500.0) / 302)
+    inside = [v for t, v in five if "13:00:00" < t <= "13:25:00"]
+    assert len(inside) == 300
+    assert measure.settlement_mean(five) == pytest.approx((sum(inside) + 500.0) / 301)
 
 
 def test_index_at_1300_falls_back_to_previous_tick():
@@ -94,7 +95,7 @@ def test_m_sign():
 
 def test_pull():
     r = day([100.0] * 26, 105.0)
-    s = (26 * 100 + 105) / 27
+    s = (25 * 100 + 105) / 26  # 13:00:00 itself is not in the average
     assert r["d0"] == pytest.approx(2.0)
     assert r["d1"] == pytest.approx(abs(s - 110) / 5)
     assert r["pull"] == pytest.approx(r["d0"] - r["d1"])

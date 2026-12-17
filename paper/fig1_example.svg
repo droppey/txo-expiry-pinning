@@ -726,8 +726,8 @@ L 396.840625 164.234008
 " clip-path="url(#p320e492bff)" style="fill: none; stroke-dasharray: 6,4; stroke-dashoffset: 0; stroke: #191919"/>
    </g>
    <g id="line2d_24">
-    <path d="M 34.140625 26.817688 
-L 396.840625 26.817688 
+    <path d="M 34.140625 26.816892 
+L 396.840625 26.816892 
 " clip-path="url(#p320e492bff)" style="fill: none; stroke: #666666; stroke-linecap: round"/>
    </g>
    <g id="patch_4">
@@ -1063,7 +1063,7 @@ z
    </g>
    <g id="text_17">
     <!-- settlement mean 40,024.5   -->
-    <g style="fill: #666666" transform="translate(277.934922 24.775696) scale(0.085 -0.085)">
+    <g style="fill: #666666" transform="translate(277.934922 24.7749) scale(0.085 -0.085)">
      <defs>
       <path id="DejaVuSans-48" d="M 3597 1894 
 L 3597 1613 

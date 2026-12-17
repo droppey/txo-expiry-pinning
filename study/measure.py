@@ -43,8 +43,8 @@ def concentration(oi: pd.DataFrame, k: float) -> float:
 
 
 def settlement_mean(ticks: list[tuple[str, float]]) -> float:
-    """TAIFEX's rule: every quote 13:00:00–13:25:00 plus the last (closing) quote, simple average."""
-    inside = [v for t, v in ticks if SETTLE_FROM <= t <= SETTLE_TO]
+    """TAIFEX's rule: every quote after 13:00:00 up to 13:25:00, plus the last (closing) quote, simple average."""
+    inside = [v for t, v in ticks if SETTLE_FROM < t <= SETTLE_TO]
     return (sum(inside) + ticks[-1][1]) / (len(inside) + 1)
 
 
