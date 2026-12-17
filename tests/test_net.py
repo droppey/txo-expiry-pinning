@@ -1,0 +1,107 @@
+import io
+import json
+import zipfile
+
+import pytest
+
+from study import net
+
+HEADER = "交易日期,契約,到期月份(週別),履約價,買賣權,開盤價,最高價,最低價,收盤價,成交量,結算價,未沖銷契約數,最後最佳買價,最後最佳賣價,歷史最高價,歷史最低價,是否因訊息面暫停交易,交易時段,漲跌價,漲跌%,"
+
+
+@pytest.fixture
+def tmp_raw(tmp_path, monkeypatch):
+    monkeypatch.setattr(net, "RAW", tmp_path)
+    monkeypatch.setattr(net, "TWSE_PAUSE", 0)
+    return tmp_path
+
+
+@pytest.fixture
+def fake_download(monkeypatch):
+    calls = []
+
+    def install(body: bytes):
+        def fake(url, form=None):
+            calls.append((url, form))
+            return body
+        monkeypatch.setattr(net, "_download", fake)
+        return calls
+    return install
+
+
+def twse(rows, stat="OK"):
+    return json.dumps({"stat": stat, "fields": ["時間", "發行量加權股價指數"], "data": rows}).encode()
+
+
+def test_twse_error_reply_is_not_cached(tmp_raw, fake_download):
+    fake_download(json.dumps({"stat": "很抱歉，沒有符合條件的資料!"}).encode())
+    with pytest.raises(RuntimeError):
+        net.intraday("2025-11-12")
+    assert not list(tmp_raw.rglob("*.csv"))
+
+
+def test_intraday_keeps_only_window(tmp_raw, fake_download):
+    fake_download(twse([["09:00:00", "1.00"], ["12:54:55", "2.00"], ["12:55:00", "3.00"],
+                        ["13:00:00", "4.00"], ["13:30:00", "5.00"]]))
+    assert [t for t, _ in net.intraday("2025-11-12")] == ["12:55:00", "13:00:00", "13:30:00"]
+
+
+def test_intraday_parses_thousands(tmp_raw, fake_download):
+    fake_download(twse([["13:00:00", "28,025.03"]]))
+    assert net.intraday("2025-11-12") == [("13:00:00", 28025.03)]
+
+
+def test_intraday_reads_cache_second_time(tmp_raw, fake_download):
+    calls = fake_download(twse([["13:00:00", "28,025.03"]]))
+    net.intraday("2025-11-12")
+    net.intraday("2025-11-12")
+    assert len(calls) == 1
+
+
+def test_taifex_html_reply_is_not_cached(tmp_raw, fake_download):
+    fake_download("<html><body>系統忙碌</body></html>".encode("cp950"))
+    with pytest.raises(RuntimeError):
+        net.option_rows(year=2013)
+    assert not list(tmp_raw.glob("*"))
+
+
+def test_option_rows_keeps_txo_regular_session_only(tmp_raw, fake_download):
+    body = "\r\n".join([
+        HEADER,
+        "2013/01/02,TXO,201301W2,7600,買權,-,-,-,-,0,100,5,-,-,-,-,,一般,-,-,",
+        "2013/01/02,TXO,201301W2,7600,買權,-,-,-,-,0,-,-,-,-,-,-,,盤後,-,-,",
+        "2013/01/02,TEO,201301,300,買權,-,-,-,-,0,1,5,-,-,-,-,,一般,-,-,",
+    ]).encode("cp950")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("2013_opt.csv", body)
+    fake_download(buf.getvalue())
+    rows = net.option_rows(year=2013)
+    assert len(rows) == 1 and rows[0][1] == "TXO" and rows[0][17] == "一般"
+
+
+def test_option_rows_month_query(tmp_raw, fake_download):
+    calls = fake_download((HEADER + "\r\n2026/02/03,TXO,202602W1,30000,賣權,1,1,1,1,1,1,9,-,-,-,-,,一般,-,-,").encode("cp950"))
+    rows = net.option_rows(month=(2026, 2))
+    assert len(rows) == 1
+    assert calls[0][1]["queryStartDate"] == "2026/02/01" and calls[0][1]["queryEndDate"] == "2026/02/28"
+
+
+# Shape copied from the live page: upper-case tags, and the first row's <TR> is never closed.
+FSP_HTML = """<tbody> <TR bgcolor="#FFFFFF" class="12bk"> <TD width="14%" align=middle>2025/11/14</TD>
+<TD width="10%" align=middle>202511F2</TD> <TD width="10%" align=right>27455</TD>
+<TR bgcolor="#FFFFFF" class="12bk"> <TD width="14%" align=middle>2025/11/12</TD>
+<TD width="10%" align=middle>202511W2 </TD> <TD width="10%" align=right>28,058</TD> </TR> </tbody>"""
+
+
+def test_fsp_table_parses_rows(tmp_raw, fake_download):
+    fake_download(FSP_HTML.encode("utf-8"))
+    rows = net.fsp_table(2025)
+    assert ("2025-11-12", "202511W2", 28058.0) in rows and len(rows) == 2
+
+
+def test_fsp_table_empty_raises(tmp_raw, fake_download):
+    fake_download("<table><tr><th>最後結算日</th></tr></table>".encode("utf-8"))
+    with pytest.raises(RuntimeError):
+        net.fsp_table(2025)
+    assert not list(tmp_raw.glob("*"))

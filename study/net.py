@@ -1,0 +1,117 @@
+"""Downloads with a local cache, so a rerun never asks the same server twice.
+
+Every reply is checked before it is cached: an error page must raise, never be read back later as "no data".
+"""
+import calendar
+import csv
+import http.client
+import io
+import json
+import os
+import re
+import ssl
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from study.config import RAW, TWSE_PAUSE
+
+TAIFEX_OPT = "https://www.taifex.com.tw/cht/3/optDataDown"
+TAIFEX_FSP = "https://www.taifex.com.tw/cht/5/optIndxFSP"
+TWSE_INTRADAY = "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_INDEX"
+WINDOW = ("12:55:00", "13:30:00")
+
+
+def ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    # TW exchange certs lack a Subject Key Identifier; Python 3.13+ strict mode rejects them.
+    ctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return ctx
+
+
+def _download(url: str, form: dict | None = None) -> bytes:
+    body = urllib.parse.urlencode(form).encode() if form else None
+    req = urllib.request.Request(url, data=body, headers={"User-Agent": "Mozilla/5.0"})
+    for attempt in range(3):  # TAIFEX sometimes drops the connection halfway through a yearly file
+        time.sleep(1 + 4 * attempt)
+        try:
+            with urllib.request.urlopen(req, timeout=120, context=ssl_context()) as r:
+                return r.read()
+        except (http.client.IncompleteRead, ConnectionError, TimeoutError):
+            if attempt == 2:
+                raise
+
+
+def _write(cache: Path, data: bytes) -> None:
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_name(cache.name + ".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, cache)  # an interrupted write never leaves half a file behind
+
+
+def _option_csv(body: bytes, what: str) -> list[list[str]]:
+    if body[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            body = z.read(z.namelist()[0])
+    # csv, not pandas: yearly files have one more field per row than in the header
+    rows = [r for r in csv.reader(io.StringIO(body.decode("cp950", "replace"))) if len(r) > 1]
+    if not rows or rows[0][0].strip() != "交易日期":
+        raise RuntimeError(f"TAIFEX {what}: the reply is not an option price file")
+    return [r for r in rows[1:] if r[1].strip() == "TXO" and r[17].strip() == "一般"]
+
+
+def option_rows(year: int | None = None, month: tuple[int, int] | None = None) -> list[list[str]]:
+    """TXO regular-session rows of one yearly file, or of one month (for the year with no yearly file yet)."""
+    if year is not None:
+        name, form = f"{year}", {"down_type": "2", "his_year": str(year)}
+    else:
+        y, m = month
+        name = f"{y}-{m:02}"
+        form = {"down_type": "1", "commodity_id": "TXO", "queryStartDate": f"{y}/{m:02}/01",
+                "queryEndDate": f"{y}/{m:02}/{calendar.monthrange(y, m)[1]:02}"}
+    cache = RAW / f"taifex_opt_{name}.bin"
+    body = cache.read_bytes() if cache.exists() else _download(TAIFEX_OPT, form)
+    rows = _option_csv(body, name)
+    if not cache.exists():
+        _write(cache, body)
+    return rows
+
+
+FSP_ROW = re.compile(r"<TD[^>]*>\s*(\d{4})/(\d{2})/(\d{2})\s*</TD>\s*<TD[^>]*>\s*([^<]+?)\s*</TD>\s*"
+                     r"<TD[^>]*>\s*([\d,]+(?:\.\d+)?)\s*</TD>", re.I)
+
+
+def _fsp_rows(html: str, year: int) -> list[tuple[str, str, float]]:
+    rows = [(f"{y}-{m}-{d}", c, float(v.replace(",", ""))) for y, m, d, c, v in FSP_ROW.findall(html)]
+    if not rows:
+        raise RuntimeError(f"TAIFEX final settlement prices {year}: no rows in the reply")
+    return rows
+
+
+def fsp_table(year: int) -> list[tuple[str, str, float]]:
+    """(date, contract, final settlement price) of every TXO contract that expired in that calendar year."""
+    cache = RAW / f"fsp_{year}.html"
+    if cache.exists():
+        return _fsp_rows(cache.read_text(encoding="utf-8"), year)
+    body = _download(TAIFEX_FSP, {"commodityIds": "2", "_all": "on", "start_year": str(year), "start_month": "1",
+                                  "end_year": str(year), "end_month": "12"})
+    rows = _fsp_rows(body.decode("utf-8", "replace"), year)
+    _write(cache, body)
+    return rows
+
+
+def intraday(day: str) -> list[tuple[str, float]]:
+    """(time, TAIEX) from 12:55:00 to 13:30:00 of one trading day; day is YYYY-MM-DD."""
+    cache = RAW / "intraday" / f"{day.replace('-', '')}.csv"
+    if not cache.exists():
+        time.sleep(TWSE_PAUSE)  # TWSE blocks clients that ask too fast
+        payload = json.loads(_download(f"{TWSE_INTRADAY}?date={day.replace('-', '')}&response=json"))
+        if payload.get("stat") != "OK" or not payload.get("data"):
+            raise RuntimeError(f"TWSE intraday {day}: stat={payload.get('stat')!r}")
+        rows = [(r[0], r[1].replace(",", "")) for r in payload["data"] if WINDOW[0] <= r[0] <= WINDOW[1]]
+        if not rows:
+            raise RuntimeError(f"TWSE intraday {day}: nothing between {WINDOW[0]} and {WINDOW[1]}")
+        _write(cache, "".join(f"{t},{v}\n" for t, v in rows).encode())
+    return [(t, float(v)) for t, v in (line.split(",") for line in cache.read_text().splitlines())]

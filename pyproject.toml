@@ -1,0 +1,20 @@
+[project]
+name = "1-5-txo-expiry-pinning"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    "statsmodels>=0.15.0",
+    "typst>=0.15.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+markers = ["live: 需要連網"]
+addopts = "-m 'not live'"
