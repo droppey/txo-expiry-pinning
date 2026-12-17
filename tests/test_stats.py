@@ -6,11 +6,11 @@ from study import stats
 
 
 def fake(effect=0.0, did_effect=0.0, seed=0, start="2013-01-01", end="2026-11-30", sd=1.0):
-    """Business days; Wednesdays are expiry days, and Fridays too from 2025-06-27. m is pure noise plus effects."""
+    """Business days; Wednesdays are expiry days, and Fridays too from 2025-07-11. m is pure noise plus effects."""
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range(start, end)
     wd = dates.day_of_week
-    post = dates >= pd.Timestamp("2025-06-27")
+    post = dates >= pd.Timestamp("2025-07-11")
     expiry = (wd == 2) | ((wd == 4) & post)
     m = rng.normal(0, sd, len(dates)) + effect * expiry + did_effect * ((wd == 4) & post)
     d0 = rng.uniform(0.05, 2, len(dates))
@@ -83,7 +83,7 @@ def test_did_recovers_known_effect():
 def test_did_placebo_dates_end_before_reform():
     df = fake(seed=6)
     fakes, length = stats.placebo_reforms(df.date)
-    assert all(f + length < pd.Timestamp("2025-06-27") for f in fakes) and fakes[0] >= pd.Timestamp("2018-01-01")
+    assert all(f + length < pd.Timestamp("2025-07-11") for f in fakes) and fakes[0] >= pd.Timestamp("2018-01-01")
 
 
 def test_did_has_thursday_report():

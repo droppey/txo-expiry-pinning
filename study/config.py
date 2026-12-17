@@ -6,7 +6,7 @@ RAW = ROOT / "data" / "raw"
 
 DATA_END = "2026-11-30"
 FETCH_END = "2026-12-16"    # option files run past DATA_END so contracts near the end show their expiry
-REFORM = "2025-06-27"       # first Friday weekly expiry
+REFORM = "2025-07-11"       # first Friday weekly expiry (Friday weeklies listed 2025-06-27)
 EXAMPLE_DAY = "2026-11-18"  # figure 1, fixed before looking: the 2026-11 monthly expiry
 
 MAIN_D0 = 2.0               # main sample: d0 <= 2 strike gaps

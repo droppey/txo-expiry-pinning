@@ -90,11 +90,15 @@ def check(days: pd.DataFrame) -> None:
     for year in range(2013, 2025):
         if not 48 <= per_year.get(year, 0) <= 56:
             raise ValueError(f"{year} 年有 {per_year.get(year, 0)} 個結算日")
-    post = days[days["date"] >= REFORM].assign(week=lambda d: stats.week_ids(d["date"]))
-    weeks = post.groupby("week").agg(n=("date", "size"), exp=("expiry", "sum"))
-    full = weeks[weeks["n"] == 5]
-    if (full["exp"] != 2).mean() > .1:
-        raise ValueError(f"週五週選上市後，完整的週裡有 {(full['exp'] != 2).sum()}/{len(full)} 週不是 2 個結算日")
+    # 每個星期三（改制後加星期五）到期，遇休市順延到下一個交易日
+    trading = pd.DatetimeIndex(days["date"])
+    cal = pd.bdate_range(trading[0], trading[-1])
+    due = cal[(cal.day_of_week == 2) | ((cal.day_of_week == 4) & (cal >= REFORM))]
+    expected = pd.DatetimeIndex(trading[trading.searchsorted(due)].unique())
+    actual = pd.DatetimeIndex(days.loc[days["expiry"], "date"])
+    for name, wrong in (("該結算卻沒有", expected.difference(actual)), ("不該結算卻有", actual.difference(expected))):
+        if len(wrong):
+            raise ValueError(f"{name}結算日：{', '.join(wrong[:10].strftime('%Y-%m-%d'))}")
     for name, flag in (("盤中資料有缺口", "gap_flag"), ("前一天沒有未平倉", "missing_oi"), ("未平倉太少", "low_oi")):
         print(f"排除（{name}）：結算日 {int(days.loc[days['expiry'], flag].sum())} 天，"
               f"平常日 {int(days.loc[~days['expiry'], flag].sum())} 天")
@@ -134,6 +138,7 @@ def paper(output: Path = PDF) -> None:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
     if args == ["fetch"]:
         fetch()

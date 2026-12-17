@@ -11,7 +11,7 @@ def fake_days(seed=0):
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range("2013-01-01", "2026-11-30")
     wd = dates.day_of_week
-    expiry = (wd == 2) | ((wd == 4) & (dates >= pd.Timestamp("2025-06-27")))
+    expiry = (wd == 2) | ((wd == 4) & (dates >= pd.Timestamp("2025-07-11")))
     m = rng.normal(0, 1, len(dates))
     d0 = rng.uniform(0, 2.5, len(dates))
     return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "i1300": 100.0, "s": 100.0, "k_star": 100.0,

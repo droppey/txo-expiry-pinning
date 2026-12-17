@@ -9,7 +9,7 @@ from study import options
 def fake_days(start="2013-01-01", end="2026-11-30"):
     dates = pd.bdate_range(start, end)
     wd = dates.day_of_week
-    expiry = (wd == 2) | ((wd == 4) & (dates >= pd.Timestamp("2025-06-27")))
+    expiry = (wd == 2) | ((wd == 4) & (dates >= pd.Timestamp("2025-07-11")))
     s = np.full(len(dates), 100.0)
     return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "s": s,
                          "fsp": np.where(expiry, 100.0, np.nan), "gap_flag": False, "missing_oi": False,
@@ -43,8 +43,22 @@ def test_check_fails_when_weekly_expiry_count_wrong():
 
 def test_check_lists_post_reform_fridays_as_expiry():
     days = fake_days()
-    days.loc[(days.weekday == 4) & (days.date >= "2025-06-27"), "expiry"] = False
-    with pytest.raises(ValueError, match="週"):
+    days.loc[days.date == "2025-10-03", "expiry"] = False
+    with pytest.raises(ValueError, match="2025-10-03"):
+        run.check(days)
+
+
+def test_check_accepts_holiday_shift_to_next_trading_day():
+    days = fake_days()
+    holiday = days.date == "2025-10-10"                  # 國慶日是星期五，到期順延到星期一
+    days.loc[days.date == "2025-10-13", "expiry"] = True
+    run.check(days.loc[~holiday].reset_index(drop=True))
+
+
+def test_check_rejects_expiry_off_schedule():
+    days = fake_days()
+    days.loc[days.date == "2019-05-07", "expiry"] = True  # 星期二，前一個星期三照常開市
+    with pytest.raises(ValueError, match="2019-05-07"):
         run.check(days)
 
 
