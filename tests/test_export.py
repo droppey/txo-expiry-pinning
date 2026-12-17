@@ -78,3 +78,10 @@ def test_svg_is_deterministic(tmp_path):
     names = sorted(f.name for f in (tmp_path / "a").glob("*.svg"))
     assert names == ["fig1_example.svg", "fig2_distribution.svg", "fig3_did.svg", "fig4_by_year.svg"]
     assert all((tmp_path / "a" / n).read_bytes() == (tmp_path / "b" / n).read_bytes() for n in names)
+
+
+def test_example_y_range_ignores_a_far_k_star():
+    lo, hi, show = figures.example_range([100.0, 110.0, 105.0], k_star=40.0, g=5.0)
+    assert not show and lo > 90 and hi < 120
+    lo, hi, show = figures.example_range([100.0, 110.0, 105.0], k_star=115.0, g=5.0)
+    assert show and lo <= 100 and hi >= 115

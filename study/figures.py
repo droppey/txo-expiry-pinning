@@ -34,24 +34,42 @@ def _save(fig, out: Path) -> None:
     Path(out).write_bytes(buf.getvalue().replace(b"\r\n", b"\n"))
 
 
+def example_range(values: list[float], k_star: float, g: float) -> tuple[float, float, bool]:
+    """Y limits for figure 1; K* is drawn only if it lies within five strike gaps of the path."""
+    lo, hi = min(values), max(values)
+    show = lo - 5 * g <= k_star <= hi + 5 * g
+    if show:
+        lo, hi = min(lo, k_star), max(hi, k_star)
+    pad = (hi - lo) * 0.08
+    return lo - pad, hi + pad, show
+
+
 def example(res: dict, out: Path) -> None:
-    """Figure 1: one expiry day's index path from 13:00, the max-open-interest strike K*, and the settlement mean."""
+    """Figure 1: one expiry day's index path 12:55–13:30, the averaging window, the settlement mean and K*."""
     ex = res["example_day"]
-    t = [x for x in ex["ticks"] if x[0] >= "13:00:00"]
+    t = ex["ticks"]
     minutes = [(int(h) * 60 + int(m) + int(s) / 60) - 13 * 60 for h, m, s in (x[0].split(":") for x in t)]
+    values = [x[1] for x in t]
+    lo, hi, show = example_range(values + [ex["s"]], ex["k_star"], ex["g"])
     with plt.rc_context(STYLE):
         fig, ax = plt.subplots(figsize=(6.5, 2.8))
-        ax.axvspan(25, 30, color=GRID, linewidth=0)
-        ax.text(27.5, 1.0, "closing\nauction", transform=ax.get_xaxis_transform(), ha="center", va="top",
-                color=INK2, fontsize=7.5)
-        ax.plot(minutes, [x[1] for x in t], color=BLUE, linewidth=2)
-        ax.axhline(ex["k_star"], color=INK, linewidth=1, linestyle=DASH)
-        ax.text(0.2, ex["k_star"], f"  K* = {ex['k_star']:,.0f}", va="bottom", color=INK)
-        ax.axhline(ex["s"], color=INK2, linewidth=1)
-        ax.text(30, ex["s"], f"settlement mean {ex['s']:,.1f}  ", va="bottom", ha="right", color=INK2)
-        ax.set_xlim(0, 30)
-        ax.set_xticks([0, 5, 10, 15, 20, 25, 30], ["13:00", "13:05", "13:10", "13:15", "13:20", "13:25", "13:30"])
-        ax.set_title(f"TAIEX on {ex['date']}, 13:00–13:30", loc="left", fontsize=8.5)
+        ax.axvspan(0, 25, color=GRID, linewidth=0)
+        ax.text(0.4, 1.0, "averaging window", transform=ax.get_xaxis_transform(), va="top", color=INK2, fontsize=7.5)
+        ax.plot(minutes, values, color=BLUE, linewidth=1.5)
+        ax.axhline(ex["s"], color=INK2, linewidth=1, linestyle=DASH)
+        ax.text(29.8, ex["s"], f"settlement {ex['s']:,.1f}", va="bottom", ha="right", color=INK2)
+        title = f"TAIEX on {ex['date']}, 12:55–13:30"
+        if show:
+            ax.axhline(ex["k_star"], color=INK, linewidth=1)
+            ax.text(-4.8, ex["k_star"], f"K* = {ex['k_star']:,.0f}", va="bottom", color=INK)
+        else:
+            side = "below" if ex["k_star"] < ex["i1300"] else "above"
+            title += f"; K* = {ex['k_star']:,.0f} is {abs(ex['i1300'] - ex['k_star']):,.0f} points {side} the 13:00 index"
+        ax.set_ylim(lo, hi)
+        ax.set_xlim(-5, 30)
+        ax.set_xticks([-5, 0, 5, 10, 15, 20, 25, 30],
+                      ["12:55", "13:00", "13:05", "13:10", "13:15", "13:20", "13:25", "13:30"])
+        ax.set_title(title, loc="left", fontsize=8.5)
         _save(fig, out)
 
 
