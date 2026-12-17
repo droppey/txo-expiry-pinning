@@ -1,0 +1,137 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from study import stats
+
+
+def fake(effect=0.0, did_effect=0.0, seed=0, start="2013-01-01", end="2026-11-30", sd=1.0):
+    """Business days; Wednesdays are expiry days, and Fridays too from 2025-06-27. m is pure noise plus effects."""
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range(start, end)
+    wd = dates.day_of_week
+    post = dates >= pd.Timestamp("2025-06-27")
+    expiry = (wd == 2) | ((wd == 4) & post)
+    m = rng.normal(0, sd, len(dates)) + effect * expiry + did_effect * ((wd == 4) & post)
+    d0 = rng.uniform(0.05, 2, len(dates))
+    d1 = np.abs(d0 - m)
+    return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "m": m, "pull": d0 - d1, "d0": d0, "d1": d1,
+                         "conc": rng.uniform(0.05, 0.3, len(dates)), "m_call": m, "m_put": m, "m_pain": m,
+                         "gap_flag": False, "missing_oi": False, "low_oi": False})
+
+
+def test_main_test_size_near_5pct():
+    hits = [stats.main_test(fake(seed=s), n_perm=200, n_boot=0)["significant"] for s in range(300)]
+    assert 0.01 <= np.mean(hits) <= 0.10
+
+
+def test_main_test_recovers_known_effect():
+    r = stats.main_test(fake(effect=0.3, seed=1), n_perm=500, n_boot=200)
+    assert r["significant"] and r["ci_low"] < 0.3 < r["ci_high"] and r["effect"] == pytest.approx(0.3, abs=0.1)
+
+
+def test_main_test_counts():
+    df = fake(seed=2)
+    r = stats.main_test(df, n_perm=10, n_boot=0)
+    assert r["n_expiry"] == df.expiry.sum() and r["n_other"] == (~df.expiry).sum()
+
+
+def test_main_test_control_weekdays():
+    df = fake(seed=2)
+    r = stats.main_test(df, control_weekdays=(1, 3), n_perm=10, n_boot=0)
+    assert r["n_other"] == (~df.expiry & df.weekday.isin([1, 3])).sum()
+
+
+def test_permutation_stays_within_year():
+    df = fake(seed=3)
+    years = df.date.dt.year.to_numpy()
+    labels = stats.permute_within(df.expiry.to_numpy(), years, n=5, rng=np.random.default_rng(0))
+    for row in labels:
+        assert all(row[years == y].sum() == df.expiry[years == y].sum() for y in np.unique(years))
+
+
+def test_week_ids_group_iso_weeks():
+    dates = pd.to_datetime(["2024-12-30", "2025-01-03", "2025-01-06"])  # Mon, Fri of ISO week 2025-W01, then W02
+    w = stats.week_ids(pd.Series(dates))
+    assert w[0] == w[1] != w[2]
+
+
+def test_bootstrap_resamples_whole_weeks():
+    # Each week's two days move together: +x on the expiry day, -x on the other day, x different every week.
+    # Row-level resampling would break the pairs; whole-week resampling keeps every draw's effect at 2·mean(x).
+    dates = pd.bdate_range("2020-01-06", periods=200, freq="B")
+    df = pd.DataFrame({"date": dates, "weekday": dates.day_of_week})
+    df = df[df.weekday.isin([1, 2])].reset_index(drop=True)
+    x = np.repeat(np.arange(1, len(df) // 2 + 1, dtype=float), 2)
+    df["expiry"] = df.weekday == 2
+    df["m"] = np.where(df.expiry, x, -x)
+    r = stats.main_test(df, n_perm=10, n_boot=300)
+    assert r["ci_high"] - r["ci_low"] > 1          # weeks differ, so the effect varies across draws
+    assert r["ci_low"] > 0                          # but each draw keeps whole weeks, so it never flips sign
+
+
+def test_did_placebo_size_near_5pct():
+    hits = [stats.did(fake(seed=s))["significant"] for s in range(200)]
+    assert 0.01 <= np.mean(hits) <= 0.10
+
+
+def test_did_recovers_known_effect():
+    r = stats.did(fake(did_effect=0.6, seed=5))
+    assert r["significant"] and r["effect"] == pytest.approx(0.6, abs=0.25)
+
+
+def test_did_placebo_dates_end_before_reform():
+    df = fake(seed=6)
+    fakes, length = stats.placebo_reforms(df.date)
+    assert all(f + length < pd.Timestamp("2025-06-27") for f in fakes) and fakes[0] >= pd.Timestamp("2018-01-01")
+
+
+def test_did_has_thursday_report():
+    r = stats.did(fake(seed=7))
+    assert {"effect", "p1", "p2"} <= r["thursday"].keys()
+
+
+def test_dose_sign():
+    df = fake(seed=8)
+    df.loc[df.expiry, "m"] += 5 * df.loc[df.expiry, "conc"]
+    r = stats.dose(df, n_perm=300)
+    assert r["effect"] > 0 and r["significant"]
+
+
+def test_landing_counts_d1_le_half():
+    df = fake(seed=9)
+    r = stats.landing(df, n_perm=10, n_boot=0)
+    exp_share = (df.loc[df.expiry, "d1"] <= 0.5).mean()
+    oth_share = (df.loc[~df.expiry, "d1"] <= 0.5).mean()
+    assert r["effect"] == pytest.approx(exp_share - oth_share)
+
+
+def test_sample_rules():
+    df = fake(seed=10)
+    df.loc[0, "gap_flag"] = True
+    df.loc[1, "low_oi"] = True
+    df.loc[2, "d0"] = 0.01
+    df.loc[3, "d0"] = 2.5
+    s = stats.sample(df)
+    assert not set(df.index[:4]) & set(s.index)
+    assert 2 in stats.sample(df, min_d0=0).index  # landing keeps d0 < 0.05
+
+
+def test_all_tests_roles_and_labels():
+    out = stats.all_tests(fake(seed=11), n_perm=20, n_boot=20)
+    roles = [t["role"] for t in out]
+    assert roles.count("main") == 1 and roles.count("secondary") == 3
+    assert [t["label"] for t in out if t["role"] == "robust"] == list(stats.ROBUST)
+
+
+def test_same_seed_same_numbers():
+    a = stats.main_test(fake(seed=12), n_perm=100, n_boot=100)
+    b = stats.main_test(fake(seed=12), n_perm=100, n_boot=100)
+    assert a == b
+
+
+def test_mde_finds_planted_size():
+    other = fake(seed=13)
+    other = other[~other.expiry]
+    mde = stats.mde(other, n_expiry=600, sims=40, n_perm=100, step=0.05)
+    assert 0.05 <= mde <= 0.4   # sd 1, n 600 vs 2,600 → about 0.13 by the usual formula

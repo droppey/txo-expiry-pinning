@@ -72,7 +72,7 @@ def _move(i1300: float, s: float, k: float, g: float) -> float:
 def day_row(day: pd.Timestamp, is_expiry: bool, oi: pd.DataFrame | None, prev_close: float,
             ticks: list[tuple[str, float]]) -> dict:
     i1300, s = index_at_1300(ticks), settlement_mean(ticks)
-    row = {"date": day, "expiry": bool(is_expiry), "weekday": day.weekday(), "i1300": i1300, "s": s,
+    row = {"date": day, "expiry": bool(is_expiry), "weekday": day.day_of_week, "i1300": i1300, "s": s,
            "gap_flag": max_gap_seconds(ticks) > MAX_GAP, "missing_oi": oi is None}
     names = ["k_star", "g", "d0", "d1", "m", "pull", "conc", "total_oi",
              "k_call", "k_put", "k_pain", "m_call", "m_put", "m_pain"]
