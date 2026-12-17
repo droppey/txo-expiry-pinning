@@ -172,3 +172,13 @@ def test_monthly_and_weekly_rows_split_the_expiry_days():
     main = out["main"]
     assert out["monthly_expiry"]["n_expiry"] + out["weekly_expiry"]["n_expiry"] == main["n_expiry"]
     assert out["monthly_expiry"]["n_other"] == out["weekly_expiry"]["n_other"] == main["n_other"]
+
+
+def test_did_leaves_holiday_shifted_expiries_out_of_the_controls():
+    df = fake(seed=3)
+    shifted = df.index[(df["weekday"] == 0) & (df["date"] >= "2025-07-11")][:3]
+    base = stats.did(df)
+    df.loc[shifted, "expiry"] = True
+    df.loc[shifted, "m"] = 50.0  # would move the estimate a lot if it stayed a control day
+    r = stats.did(df)
+    assert r["n_other"] == base["n_other"] - 3 and r["effect"] == pytest.approx(stats.did(df.drop(shifted))["effect"])

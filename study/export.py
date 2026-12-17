@@ -36,7 +36,10 @@ def summary(days: pd.DataFrame, mde_g: float) -> dict:
         move = d["s"] - d["i1300"]
         out[key] = {"index": d["i1300"].mean(), "g": d["g"].mean(), "dist": (d["k_star"] - d["i1300"]).abs().mean(),
                     "dist_all_median": (w["k_star"] - w["i1300"]).abs().median(), "above": (d["k_star"] > d["i1300"]).mean(),
-                    "move_mean": move.mean(), "move_sd": move.std()}
+                    "move_mean": move.mean(), "move_sd": move.std(),
+                    # 穩健性檢定的另外三個目標，在主要樣本裡落在指數下方的比例
+                    "put_below": (d["k_put"] < d["i1300"]).mean(), "pain_below": (d["k_pain"] < d["i1300"]).mean(),
+                    "call_below": (d["k_call"] < d["i1300"]).mean()}
     bps = mde_g * main["g"] / main["i1300"] * 1e4
     out["mde_bps"] = [bps.min(), bps.max()]
     return out

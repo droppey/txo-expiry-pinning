@@ -357,6 +357,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     <h3>看到結果之後改過的地方</h3>
     <ul>
       <li>外部審閱之後：加了「外部審閱後加的檢查」那一節和表 2，也修正了一句話。原本寫「想推結算價就得在最後半小時推」，但 13:00 以前把指數推到位、再守住也有效。事先定的結論都沒有變。</li>
+      <li>之後再檢查時發現，星期五放假、順延到星期一或星期二的結算日，被算進了星期五改制檢定的對照組。現在把它們拿掉，星期五那幾列的估計值大約變動 0.01 個間距，結論都沒有變。</li>
       <li>結算價的時段：原本把 13:00:00 那一筆也算進平均。寫論文時查期交所的規則原文，是「13:00（不含）至 13:25（含）」。改過之後，自己算的結算價四捨五入，跟官方 795 天全部一模一樣；改之前只有約九成三一樣。所有數字都重算，結論沒有變，數字只在小數第三位動。</li>
     </ul>
 
@@ -413,7 +414,8 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   }
   function gap(x) { return num(x, 3, true); }
   function pval(p) { return p == null ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
-  function both(t) { return "p = " + pval(t.p1) + " 和 " + pval(t.p2); }
+  function pe(p) { return p == null ? "—" : p < 0.001 ? "< 0.001" : "= " + p.toFixed(3); }
+  function both(t) { return "p " + pe(t.p1) + " 和 " + pval(t.p2); }
   function ci(t, f) { f = f || gap; return f(t.ci_low) + " 到 " + f(t.ci_high); }
 
   // ---------- DOM ----------
@@ -559,11 +561,12 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     var ts = ticks(Math.min.apply(null, vals), Math.max.apply(null, vals), 4), lo = ts[0], hi = ts[ts.length - 1];
     function Y(v) { return m.t + (hi - v) / (hi - lo) * ph; }
     var slot = pw / rows.length, bw = Math.max(4, Math.min(28, slot - 2)), R = Math.min(4, bw / 2);
-    var svg = sv("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label }, host);
+    var svg = sv("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", tabindex: "0", "aria-label": label }, host);
     ts.forEach(function (t) {
       sv("line", { x1: m.l, x2: m.l + pw, y1: Y(t), y2: Y(t), "class": Math.abs(t) < 1e-12 ? "day0" : "grid" }, svg);
       stext(svg, m.l - 8, Y(t) + 4, num(t, 2, true), "tick", "end");
     });
+    var shows = [], at = rows.length - 1;
     var tip = tooltip(host), every = slot < 34 ? 2 : 1;
     rows.forEach(function (r, i) {
       var x = m.l + slot * i + (slot - bw) / 2, y0 = Y(0), y1 = Y(r.value), up = y1 < y0, hgt = Math.abs(y1 - y0), rr = Math.min(R, hgt);
@@ -573,10 +576,21 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
       sv("path", { d: d, "class": "bar" + (r.faint ? " faint" : "") }, svg);
       if (i % every === 0 || i === rows.length - 1) stext(svg, x + bw / 2, H - 8, r.short, "tick", "middle");
       var hit = sv("rect", { x: m.l + slot * i, y: m.t, width: slot, height: ph, "class": "hit" }, svg);
-      hit.addEventListener("pointermove", function () {
+      shows[i] = function () {
+        at = i;
         tip.show(x + bw / 2, Math.min(y0, y1), r.label, [{ value: gap(r.value), name: "平均差" }, { value: r.n, name: "天（結算日／平常日）" }]);
-      });
+      };
+      hit.addEventListener("pointermove", shows[i]);
+      hit.addEventListener("pointerdown", shows[i]);  // 觸控點一下也能看
       hit.addEventListener("pointerleave", tip.hide);
+    });
+    svg.addEventListener("blur", tip.hide);
+    svg.addEventListener("focus", function () { if (svg.matches(":focus-visible")) shows[at](); });
+    svg.addEventListener("keydown", function (e) {
+      var step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (e.key === "Escape") return tip.hide();
+      if (!step) return;
+      e.preventDefault(); shows[Math.max(0, Math.min(rows.length - 1, at + step))]();
     });
   }
 
@@ -584,7 +598,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   $("q-n").textContent = num(main.n_expiry, 0) + " 個結算日、" + num(main.n_other, 0) + " 個平常日";
   $("q-all").textContent = num(M.n_expiry, 0) + " 個結算日、" + num(M.n_other, 0) + " 個平常日";
   $("answer").textContent = "結算日比平常日平均多往目標靠 " + gap(main.effect) + " 個履約價間距，負號表示略微遠離；95% 信賴區間 " + ci(main) +
-    "，不顯著（Welch t 檢定 p = " + pval(main.p1) + "，同一年內重排 p = " + pval(main.p2) + "，兩個都要小於 0.05 才算）。信賴區間的上限只有 " + gap(main.ci_high) + "，已經排除 " + num(mde, 2) + " 個間距（大約 " + num(mde * 50, 0) + " 點）以上的拉近；這個大小是看結果之前算好的能測到的最小效果。";
+    "，不顯著（Welch t 檢定 p " + pe(main.p1) + "，同一年內重排 p " + pe(main.p2) + "，兩個都要小於 0.05 才算）。信賴區間的上限只有 " + gap(main.ci_high) + "，已經排除 " + num(mde, 2) + " 個間距（大約 " + num(mde * 50, 0) + " 點）以上的拉近；這個大小是看結果之前算好的能測到的最小效果。";
 
   var NAME = {
     main: ["結算日比平常日", "多數結算日是星期三"],
@@ -636,7 +650,8 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   function fig2() {
     lines($("c2"), {
       x: mids, height: 250, zero: true, yTick: function (v) { return num(v * 100, 0) + "%"; },
-      xTicks: [-3, -2, -1, 0, 1, 2, 3].map(function (v) { return { v: v, label: v === 0 ? "0" : num(v, 0, true) }; }),
+      xTicks: [-2, -1, 0, 1, 2].map(function (v) { return { v: v, label: v === 0 ? "0" : num(v, 0, true) }; }),
+      vline: { v: 0, label: "" },
       label: "結算日和平常日往目標移動幅度的分布。數字在下面的表。",
       series: [{ name: "結算日", values: Dd.expiry, cls: "s-a", dot: "d-a", key: "k-a", fmt: pct },
                { name: "平常日", values: Dd.other, cls: "s-b", dot: "d-b", key: "k-b", fmt: pct }],
@@ -651,7 +666,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     "。結算日的最後半小時動得比較多，但往目標和遠離的都有，沒有整個往右偏。平均差 " + gap(main.effect) + " 個間距（" + both(main) + "），不顯著。";
   var neg = S.tests.filter(function (t) { return t.role === "robust" && t.significant; });
   $("s-robust").textContent = "九種換個做法的穩健性檢定裡，有 " + neg.length + " 種通過了兩種檢定，數字都是負的：" +
-    neg.map(function (t) { return NAME[t.label][0] + "（" + gap(t.effect) + "）"; }).join("、") + "。但這不代表結算日被推離目標：「距離縮短多少」光是波動大就會變小，而結算日最後半小時的波動比較大；賣權未平倉最多的履約價多半在指數下方，負值主要反映結算日下午指數比較常往上走。其他的都不顯著。這些檢定能支持的是：看不到被拉近。";
+    neg.map(function (t) { return NAME[t.label][0] + "（" + gap(t.effect) + "）"; }).join("、") + "。但這不代表結算日被推離目標：「距離縮短多少」光是波動大就會變小，而結算日最後半小時的波動比較大；換目標的三種檢定用的還是主要樣本（依離原本目標的距離挑日子），在這個樣本裡，賣權未平倉最多的履約價有 " + num(S.summary.expiry.put_below * 100, 0) + "% 的結算日在指數下方，max pain 有 " + num(S.summary.expiry.pain_below * 100, 0) + "%，所以這兩個負值主要反映結算日下午指數比較常往上走；買權那個目標多半在指數上方（在下方的只有 " + num(S.summary.expiry.call_below * 100, 0) + "%），結果就不顯著。其他的也都不顯著。這些檢定能支持的是：看不到被拉近。";
 
   // ---------- figure 3 ----------
   var V = S.did_series, mi = V.month.map(function (_, i) { return i; }), reformAt = V.month.indexOf(M.reform.slice(0, 7));
@@ -717,7 +732,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     gap(ND.effect) + " 個間距，區間 " + ci(ND) + "（" + both(ND) + "），跟主要檢定幾乎一樣。";
   $("s-monthly").textContent = "月選和週選分開：月選結算日（期貨也在同一天、用同樣的平均結算，部位比較大）是 " + gap(MO.effect) + "，共 " + MO.n_expiry + " 天（" + both(MO) +
     "）；週選結算日是 " + gap(WK.effect) + "（" + both(WK) + "）。兩個都沒有同時通過兩種檢定，方向也跟主要結果一樣。";
-  $("s-local").textContent = "目標改成 13:00 附近：未平倉最多的常是深價外賣權，結算那天下午幾乎沒人需要為它避險；文獻講的釘住效果，靠的是價平附近的選擇權。改用 13:00 指數上下 5 個間距內未平倉最多的履約價，主要樣本回到 " +
+  $("s-local").textContent = "目標改成 13:00 附近：未平倉最多的常是深價外賣權，結算那天下午幾乎沒人需要為它避險；文獻講的釘住效果，靠的是價平附近的選擇權。改用 13:00 指數上下 5 個間距內未平倉最多的履約價，樣本回到 " +
     num(LK.n_expiry, 0) + " 個結算日、" + num(LK.n_other, 0) + " 個平常日，近幾年也包含在內，結果是 " + gap(LK.effect) + "，區間 " + ci(LK) + "（" + both(LK) + "）。用這個目標重做星期五改制，改制後有 " +
     FL.n_expiry + " 個星期五，結果是 " + gap(FL.effect) + "，區間 " + ci(FL) + "（" + both(FL) + "）：改制後星期五沒有更靠近目標。";
   $("s-bps").textContent = "換單位：履約價間距多半一直是 50 點，指數卻漲了好幾倍，所以一個間距占指數的比例越來越小，近幾年的數字也越來越吵。改用指數的基點（萬分之一）當單位，等於讓早期的日子權重變大，結果是 " +

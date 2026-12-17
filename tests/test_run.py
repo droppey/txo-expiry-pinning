@@ -80,3 +80,10 @@ def test_check_contracts_fsp_date_must_be_trading_day():
     exp = options.expiries([("2025-07-02", "202507W1", 1.0), ("2025-07-05", "202507F1", 1.0)])
     with pytest.raises(ValueError, match="交易日"):
         run.check_contracts(oi, exp, options.trading_days(oi))
+
+
+def test_check_counts_a_missing_official_price_as_a_mismatch():
+    days = fake_days()
+    days.loc[days.index[days.expiry][: int(days.expiry.sum() * .06)], "fsp"] = np.nan
+    with pytest.raises(ValueError, match="結算價"):
+        run.check(days)

@@ -112,9 +112,13 @@ def _did_means(y, treated, post) -> float:
 
 
 def _did(d: pd.DataFrame, col: str, treated_day: int) -> dict:
-    y = d[col].to_numpy(float)
     treated = (d["weekday"] == treated_day).to_numpy()
     post = (d["date"] >= pd.Timestamp(REFORM)).to_numpy()
+    # 假日順延的結算日（例如星期五放假延到星期一）不能留在對照組；處理組只有改制後的那幾天才是結算日
+    expiry = d["expiry"].to_numpy(bool)
+    keep = np.where(treated & post, True, ~expiry)
+    d, treated, post = d[keep], treated[keep], post[keep]
+    y = d[col].to_numpy(float)
     x = sm.add_constant(np.column_stack([treated, post, treated & post]).astype(float))
     fit = sm.OLS(y, x).fit(cov_type="cluster", cov_kwds={"groups": week_ids(d["date"])})
     effect, se = fit.params[3], fit.bse[3]
@@ -127,6 +131,7 @@ def _did(d: pd.DataFrame, col: str, treated_day: int) -> dict:
         fp = dates >= np.datetime64(f)
         fake_b.append(_did_means(y[win], treated[win], fp[win]))
     fake_b = np.array(fake_b)
+    fake_b = fake_b[np.isfinite(fake_b)]  # 樣本太少時假改制日的格子是空的，不能留在分母
     p2 = (1 + int((np.abs(fake_b) >= abs(effect) - 1e-12).sum())) / (1 + len(fake_b))
     return _result(effect, (float(effect - 1.96 * se), float(effect + 1.96 * se)), fit.pvalues[3], p2,
                    (treated & post).sum(), (~(treated & post)).sum())
@@ -204,7 +209,7 @@ def mde(other: pd.DataFrame, n_expiry: int, sims: int = MDE_SIMS, n_perm: int = 
     n_other = len(other)
     delta = 0.0
     while delta <= cap:
-        rng = np.random.default_rng(seed)  # the same fake samples for every δ
+        rng = np.random.default_rng(seed)  # reset per δ; draws diverge across δ only after a run that reached the permutation test
         hits = 0
         for _ in range(sims):
             pick = np.concatenate([rng.integers(0, n_other, n_expiry), rng.integers(0, n_other, n_other)])

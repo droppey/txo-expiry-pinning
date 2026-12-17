@@ -22,6 +22,11 @@ OUT = ROOT / "site" / "data.js"
 FIRST_YEAR = 2012  # weekly TXO was first listed in 2012-11
 
 
+def official_fsp() -> list[tuple[str, str, float]]:
+    end = pd.Timestamp(FETCH_END)
+    return [r for y in range(FIRST_YEAR, end.year + 1) for r in net.fsp_table(y, from_month=10 if y == FIRST_YEAR else 1)]
+
+
 def load_options() -> tuple[pd.DataFrame, pd.DataFrame, pd.DatetimeIndex]:
     end = pd.Timestamp(FETCH_END)
     # one file at a time, so only one year of raw rows is ever in memory
@@ -30,8 +35,7 @@ def load_options() -> tuple[pd.DataFrame, pd.DataFrame, pd.DatetimeIndex]:
     oi = pd.concat(parts, ignore_index=True)
     oi["contract"] = oi["contract"].astype(str).astype("category")
     oi = oi[oi["date"] <= end]
-    fsp = [r for y in range(FIRST_YEAR, end.year + 1) for r in net.fsp_table(y, from_month=10 if y == FIRST_YEAR else 1)]
-    exp = options.expiries_from_oi(oi, fsp)
+    exp = options.expiries_from_oi(oi, official_fsp())
     return oi, exp, options.trading_days(oi)
 
 
@@ -71,7 +75,10 @@ def build_days() -> pd.DataFrame:
 
 
 def check_contracts(oi: pd.DataFrame, exp: pd.DataFrame, days: pd.DatetimeIndex) -> None:
-    """Every expiry date is a trading day, and every contract trades for the last time on its expiry date."""
+    """Every official expiry date is a trading day, and every contract trades for the last time on its expiry date.
+
+    exp must be the official settlement table (options.expiries), not one derived from oi, or the check tests oi against itself.
+    """
     last = oi.groupby("contract")["date"].max()
     for date, contract in exp.loc[exp["date"] <= days[-1], ["date", "contract"]].itertuples(index=False):
         if date not in days:
@@ -83,7 +90,7 @@ def check_contracts(oi: pd.DataFrame, exp: pd.DataFrame, days: pd.DatetimeIndex)
 def check(days: pd.DataFrame) -> None:
     """Own settlement mean vs the official price, and the expiry calendar. Looks at no result."""
     e = days[days["expiry"]]
-    off = (e["s"] - e["fsp"]).abs() > SETTLE_TOL
+    off = e["fsp"].isna() | ((e["s"] - e["fsp"]).abs() > SETTLE_TOL)  # 沒有官方結算價也算不符
     if 1 - off.mean() < SETTLE_SHARE:
         worst = e.loc[off, ["date", "s", "fsp"]].head(10).to_string(index=False)
         raise ValueError(f"自己算的結算價和官方差超過 {SETTLE_TOL} 點的有 {off.mean():.1%}：\n{worst}")
@@ -145,7 +152,7 @@ if __name__ == "__main__":
         fetch()
     elif args == ["check"]:
         oi, exp, days = load_options()
-        check_contracts(oi, exp, days)
+        check_contracts(oi, options.expiries(official_fsp()), days)
         check(build_days())
     elif args == ["mde"]:
         mde()

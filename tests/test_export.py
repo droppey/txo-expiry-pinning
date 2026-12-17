@@ -21,7 +21,7 @@ def fake_days(seed=0):
                          "m_local": m, "d0_local": d0, "m_bps": m * 50,
                          "g": 50.0, "d0": d0, "d1": np.abs(d0 - m), "m": m, "pull": d0 - np.abs(d0 - m),
                          "conc": rng.uniform(.05, .3, len(dates)), "total_oi": 1000, "m_call": m, "m_put": m,
-                         "m_pain": m, "gap_flag": False, "missing_oi": False, "low_oi": False,
+                         "m_pain": m, "k_call": 150.0, "k_put": 50.0, "k_pain": 90.0, "gap_flag": False, "missing_oi": False, "low_oi": False,
                          "fsp": np.where(expiry, 100.0, np.nan)})
 
 
@@ -118,3 +118,8 @@ def test_mde_in_basis_points_spans_the_main_sample():
 def test_by_year_figure_marks_thin_years():
     rows = [{"year": 2023, "n_expiry": 40}, {"year": 2024, "n_expiry": 9}, {"year": 2026, "n_expiry": 3}]
     assert figures.thin_years(rows) == [2024, 2026]
+
+
+def test_summary_says_where_the_other_targets_sit():
+    s = export.summary(fake_days(), 0.04)
+    assert s["expiry"]["put_below"] == 1 and s["expiry"]["pain_below"] == 1 and s["expiry"]["call_below"] == 0

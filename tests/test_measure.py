@@ -132,3 +132,15 @@ def test_local_k_star_ignores_a_far_open_interest_peak():
 def test_m_bps_is_the_move_in_basis_points_of_the_index():
     r = day([100.0] + [105.0] * 25, 105.0)
     assert r["m_bps"] == pytest.approx(r["m"] * r["g"] / 100 * 1e4)
+
+
+def test_missing_close_is_flagged():
+    """13:25 is the last quote and the 13:30 close is missing: 13:25 would be counted twice as the close."""
+    r = measure.day_row(T("2025-07-02"), False, oi((100.0, 50, 50), (105.0, 1, 1)), 100.0, ticks(5))
+    assert r["gap_flag"] is True
+
+
+def test_no_quote_by_1300_is_flagged_not_a_crash():
+    r = measure.day_row(T("2025-07-02"), False, oi((100.0, 50, 50), (105.0, 1, 1)), 100.0,
+                        ticks(5, start="13:00:05", close=100.0))
+    assert r["gap_flag"] is True and math.isnan(r["m"])

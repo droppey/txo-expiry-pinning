@@ -56,7 +56,8 @@ def settlement_mean(ticks: list[tuple[str, float]]) -> float:
 
 
 def index_at_1300(ticks: list[tuple[str, float]]) -> float:
-    return [v for t, v in ticks if t <= SETTLE_FROM][-1]
+    before = [v for t, v in ticks if t <= SETTLE_FROM]
+    return before[-1] if before else math.nan
 
 
 def _secs(t: str) -> int:
@@ -79,11 +80,13 @@ def _move(i1300: float, s: float, k: float, g: float) -> float:
 def day_row(day: pd.Timestamp, is_expiry: bool, oi: pd.DataFrame | None, prev_close: float,
             ticks: list[tuple[str, float]]) -> dict:
     i1300, s = index_at_1300(ticks), settlement_mean(ticks)
+    # 沒有 13:30 收盤或沒有 13:00 以前的價，結算價就算不準：13:25 的價會被當成收盤算兩次
+    broken = not ticks or ticks[-1][0] != CLOSE or math.isnan(i1300)
     row = {"date": day, "expiry": bool(is_expiry), "weekday": day.day_of_week, "i1300": i1300, "s": s,
-           "gap_flag": max_gap_seconds(ticks) > MAX_GAP, "missing_oi": oi is None}
+           "gap_flag": broken or max_gap_seconds(ticks) > MAX_GAP, "missing_oi": oi is None}
     names = ["k_star", "g", "d0", "d1", "m", "pull", "conc", "total_oi",
              "k_call", "k_put", "k_pain", "m_call", "m_put", "m_pain", "k_local", "d0_local", "m_local", "m_bps"]
-    if oi is None:
+    if oi is None or math.isnan(i1300):
         return row | dict.fromkeys(names, math.nan)
     k = k_star(oi, prev_close)
     g = spacing(oi, k)

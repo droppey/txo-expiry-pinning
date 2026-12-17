@@ -68,7 +68,10 @@
    "dist_all_median": 110.85,
    "above": 0.45961,
    "move_mean": 2.186433,
-   "move_sd": 17.412904
+   "move_sd": 17.412904,
+   "put_below": 0.94429,
+   "pain_below": 0.671309,
+   "call_below": 0.158774
   },
   "other": {
    "index": 10725.191985,
@@ -77,7 +80,10 @@
    "dist_all_median": 158.32,
    "above": 0.500534,
    "move_mean": -0.275508,
-   "move_sd": 9.509506
+   "move_sd": 9.509506,
+   "put_below": 0.942369,
+   "pain_below": 0.661686,
+   "call_below": 0.104589
   },
   "mde_bps": [
    0.408358,
@@ -100,23 +106,23 @@
   {
    "role": "secondary",
    "label": "friday_did",
-   "effect": 0.373313,
-   "ci_low": -0.089497,
-   "ci_high": 0.836123,
-   "p1": 0.113882,
+   "effect": 0.363232,
+   "ci_low": -0.19323,
+   "ci_high": 0.919694,
+   "p1": 0.200758,
    "p2": 0.031056,
    "significant": false,
    "n_expiry": 1,
-   "n_other": 716,
+   "n_other": 711,
    "thursday": {
-    "effect": 0.591191,
-    "ci_low": -0.015909,
-    "ci_high": 1.198291,
-    "p1": 0.056309,
-    "p2": 0.003106,
+    "effect": 0.583771,
+    "ci_low": -0.054743,
+    "ci_high": 1.222284,
+    "p1": 0.07314,
+    "p2": 0.046584,
     "significant": false,
     "n_expiry": 3,
-    "n_other": 716
+    "n_other": 706
    }
   },
   {
@@ -254,23 +260,23 @@
   {
    "role": "exploratory",
    "label": "friday_did_all_days",
-   "effect": 0.093549,
-   "ci_low": -0.198933,
-   "ci_high": 0.38603,
-   "p1": 0.530727,
+   "effect": 0.08834,
+   "ci_low": -0.204389,
+   "ci_high": 0.381069,
+   "p1": 0.554193,
    "p2": 0.003106,
    "significant": false,
    "n_expiry": 61,
-   "n_other": 1950,
+   "n_other": 1930,
    "thursday": {
-    "effect": 0.066534,
-    "ci_low": -0.14913,
-    "ci_high": 0.282197,
-    "p1": 0.545397,
-    "p2": 0.118012,
+    "effect": 0.062288,
+    "ci_low": -0.152555,
+    "ci_high": 0.277132,
+    "p1": 0.569864,
+    "p2": 0.173913,
     "significant": false,
     "n_expiry": 68,
-    "n_other": 1923
+    "n_other": 1888
    }
   },
   {
@@ -330,23 +336,23 @@
   {
    "role": "exploratory",
    "label": "friday_did_local",
-   "effect": -0.042666,
-   "ci_low": -0.366976,
-   "ci_high": 0.281645,
-   "p1": 0.79652,
-   "p2": 0.273292,
+   "effect": -0.042981,
+   "ci_low": -0.385711,
+   "ci_high": 0.299748,
+   "p1": 0.805835,
+   "p2": 0.291925,
    "significant": false,
    "n_expiry": 60,
-   "n_other": 1947,
+   "n_other": 1927,
    "thursday": {
-    "effect": 0.077827,
-    "ci_low": -0.302589,
-    "ci_high": 0.458244,
-    "p1": 0.688431,
+    "effect": 0.075603,
+    "ci_low": -0.310395,
+    "ci_high": 0.461602,
+    "p1": 0.701057,
     "p2": 0.003106,
     "significant": false,
     "n_expiry": 68,
-    "n_other": 1919
+    "n_other": 1885
    }
   },
   {

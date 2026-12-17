@@ -105,7 +105,7 @@ SITE_NOTE = "臺指選擇權(TXO)資料自2002年1月開始"  # footnote on ever
 
 def _fsp_rows(html: str, what: str) -> list[tuple[str, str, float]]:
     rows = [(f"{y}-{m}-{d}", c, float(v.replace(",", ""))) for y, m, d, c, v in FSP_ROW.findall(html)]
-    # The site really has no rows for some quarters (2012-Q2, 2025-Q2); that page still has its table and notes.
+    # The site really has no rows for some quarters (2012-Q2); that page still has its table and notes.
     if not rows and not ("<tbody>" in html and SITE_NOTE in html):
         raise RuntimeError(f"TAIFEX final settlement prices {what}: the reply is not the price page")
     return rows
