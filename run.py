@@ -6,12 +6,18 @@
 `run.py`        results.json, site/data.js, figures, then the paper
 `run.py paper`  only compile the PDF
 """
+import json
 import sys
+from pathlib import Path
 
 import pandas as pd
+import typst
 
-from study import measure, net, options, stats
-from study.config import DATA_END, FETCH_END, REFORM, SETTLE_SHARE, SETTLE_TOL
+from study import export, figures, measure, net, options, stats
+from study.config import (DATA_END, EXAMPLE_DAY, FETCH_END, MDE_JSON, PAPER, PDF, PDF_TIMESTAMP, REFORM,
+                          RESULTS_JSON, ROOT, SETTLE_SHARE, SETTLE_TOL)
+
+OUT = ROOT / "site" / "data.js"
 
 FIRST_YEAR = 2012  # weekly TXO was first listed in 2012-11
 
@@ -92,10 +98,51 @@ def check(days: pd.DataFrame) -> None:
     print(f"檢查通過：{len(e)} 個結算日，結算價差 ≤ {SETTLE_TOL} 點的比例 {1 - off.mean():.1%}")
 
 
+def mde() -> None:
+    """From ordinary days only: expiry days enter as a count, never with their moves."""
+    main = stats.sample(build_days())
+    other, n_expiry = main[~main["expiry"]], int(main["expiry"].sum())
+    value = stats.mde(other, n_expiry)
+    export.write_json({"mde_g": value, "n_expiry_assumed": n_expiry, "n_other": len(other)}, MDE_JSON)
+    print(f"MDE = {value:.2f} 個履約價間距（結算日 {n_expiry} 天、平常日 {len(other)} 天）")
+
+
+def main() -> None:
+    days = build_days()
+    tests = stats.all_tests(days)
+    payload = export.build(days, tests, json.loads(MDE_JSON.read_text(encoding="utf-8")), EXAMPLE_DAY,
+                           net.intraday(EXAMPLE_DAY))
+    clean = export.clean(payload)
+    export.write_json(clean, RESULTS_JSON)
+    export.write_data_js(clean, OUT)
+    figures.draw_all(clean, PAPER)
+    for t in tests:
+        ci = "" if t["ci_low"] is None else f" [{t['ci_low']:+.3f}, {t['ci_high']:+.3f}]"
+        print(f"{t['role']:9} {t['label']:16} 效果 {t['effect']:+.3f}{ci}  p1={t['p1']:.3f}  p2={t['p2']:.3f}  "
+              f"顯著={t['significant']}  n={t['n_expiry']}/{t['n_other']}")
+    print(f"wrote {RESULTS_JSON.relative_to(ROOT).as_posix()}, {OUT.relative_to(ROOT).as_posix()}")
+
+
+def paper(output: Path = PDF) -> None:
+    # Typst's bundled fonts only and a fixed timestamp, so the same results give the same PDF bytes anywhere.
+    typst.compile(str(PAPER / "main.typ"), output=str(output), root=str(ROOT),
+                  timestamp=PDF_TIMESTAMP, ignore_system_fonts=True)
+    print(f"wrote {output.relative_to(ROOT).as_posix() if output.is_relative_to(ROOT) else output}")
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["fetch"]:
+    args = sys.argv[1:]
+    if args == ["fetch"]:
         fetch()
-    elif sys.argv[1:] == ["check"]:
+    elif args == ["check"]:
         oi, exp, days = load_options()
         check_contracts(oi, exp, days)
         check(build_days())
+    elif args == ["mde"]:
+        mde()
+    elif args == ["paper"]:
+        paper()
+    elif not args:
+        main()
+        if (PAPER / "main.typ").exists():
+            paper()

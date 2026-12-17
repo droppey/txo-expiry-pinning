@@ -1,0 +1,68 @@
+import json
+import math
+
+import numpy as np
+import pandas as pd
+
+from study import export, figures, stats
+
+
+def fake_days(seed=0):
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2013-01-01", "2026-11-30")
+    wd = dates.day_of_week
+    expiry = (wd == 2) | ((wd == 4) & (dates >= pd.Timestamp("2025-06-27")))
+    m = rng.normal(0, 1, len(dates))
+    d0 = rng.uniform(0, 2.5, len(dates))
+    return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "i1300": 100.0, "s": 100.0, "k_star": 100.0,
+                         "g": 50.0, "d0": d0, "d1": np.abs(d0 - m), "m": m, "pull": d0 - np.abs(d0 - m),
+                         "conc": rng.uniform(.05, .3, len(dates)), "total_oi": 1000, "m_call": m, "m_put": m,
+                         "m_pain": m, "gap_flag": False, "missing_oi": False, "low_oi": False,
+                         "fsp": np.where(expiry, 100.0, np.nan)})
+
+
+def payload():
+    days = fake_days()
+    ticks = [("13:00:00", 100.0), ("13:10:00", 101.0), ("13:30:00", 99.0)]
+    tests = stats.all_tests(days, n_perm=20, n_boot=20)
+    return export.clean(export.build(days, tests, {"mde_g": 0.12}, "2026-11-18", ticks))
+
+
+def test_results_json_has_all_keys():
+    p = payload()
+    assert {"meta", "mde", "tests", "by_year", "example_day", "distribution", "did_series"} <= p.keys()
+    assert p["example_day"]["date"] == "2026-11-18" and len(p["example_day"]["ticks"]) == 3
+    assert p["meta"]["n_main_expiry"] + p["meta"]["n_main_other"] == len(stats.sample(fake_days()))
+
+
+def test_distribution_shares_sum_to_one_or_less():
+    d = payload()["distribution"]
+    assert sum(d["expiry"]) <= 1 + 1e-9 and sum(d["other"]) <= 1 + 1e-9 and len(d["edges"]) == len(d["expiry"]) + 1
+
+
+def test_did_series_has_both_groups():
+    s = payload()["did_series"]
+    assert len(s["month"]) == len(s["friday"]) == len(s["mon_tue"]) and s["month"][0] == "2023-01"
+
+
+def test_clean_rounds_and_has_no_nan():
+    out = export.clean({"a": float("nan"), "b": [1.23456789, np.float64(2.0)], "c": np.int64(3), "d": True})
+    assert out == {"a": None, "b": [1.234568, 2.0], "c": 3, "d": True}
+
+
+def test_data_js_matches_results_json(tmp_path):
+    p = payload()
+    export.write_json(p, tmp_path / "r.json")
+    export.write_data_js(p, tmp_path / "data.js")
+    js = (tmp_path / "data.js").read_text(encoding="utf-8")
+    assert js.startswith("window.DATA = ") and json.loads(js[len("window.DATA = "):].rstrip().rstrip(";")) == \
+        json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))
+
+
+def test_svg_is_deterministic(tmp_path):
+    p = payload()
+    figures.draw_all(p, tmp_path / "a")
+    figures.draw_all(p, tmp_path / "b")
+    names = sorted(f.name for f in (tmp_path / "a").glob("*.svg"))
+    assert names == ["fig1_example.svg", "fig2_distribution.svg", "fig3_did.svg", "fig4_by_year.svg"]
+    assert all((tmp_path / "a" / n).read_bytes() == (tmp_path / "b" / n).read_bytes() for n in names)
