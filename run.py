@@ -63,7 +63,8 @@ def build_days() -> pd.DataFrame:
         book = options.prior_oi(day, contracts, by_date.get(prev, oi.iloc[:0]), days)
         prev_close = net.intraday(f"{prev:%Y-%m-%d}")[-1][1]
         row = measure.day_row(day, day in fsp.index, book, prev_close, net.intraday(f"{day:%Y-%m-%d}"))
-        rows.append(row | {"fsp": fsp.get(day, float("nan"))})
+        rows.append(row | {"fsp": fsp.get(day, float("nan")),
+                           "monthly": bool(row["expiry"] and options.is_monthly(contracts))})
     table = pd.DataFrame(rows)
     table["low_oi"] = measure.flag_low_oi(table)
     return table

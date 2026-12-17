@@ -15,7 +15,10 @@ def fake_days(seed=0):
     expiry = (wd == 2) | ((wd == 4) & (dates >= pd.Timestamp("2025-07-11")))
     m = rng.normal(0, 1, len(dates))
     d0 = rng.uniform(0, 2.5, len(dates))
-    return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "i1300": 100.0, "s": 100.0, "k_star": 100.0,
+    side = rng.choice([-1.0, 1.0], len(dates))
+    return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "i1300": 100.0, "s": 100.0 + 50 * m * side,
+                         "k_star": 100.0 + 50 * d0 * side, "monthly": expiry & (dates.day <= 7),
+                         "m_local": m, "d0_local": d0, "m_bps": m * 50,
                          "g": 50.0, "d0": d0, "d1": np.abs(d0 - m), "m": m, "pull": d0 - np.abs(d0 - m),
                          "conc": rng.uniform(.05, .3, len(dates)), "total_oi": 1000, "m_call": m, "m_put": m,
                          "m_pain": m, "gap_flag": False, "missing_oi": False, "low_oi": False,

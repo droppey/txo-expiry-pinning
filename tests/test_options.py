@@ -111,3 +111,7 @@ def test_expiries_from_last_appearance():
     assert exp[["date", "contract"]].to_dict("records") == [
         {"date": T("2025-07-02"), "contract": "202507W1"}, {"date": T("2025-07-04"), "contract": "202507F1"}]
     assert exp.fsp.iloc[0] == 22000.0 and pd.isna(exp.fsp.iloc[1])  # no official price on the page for that one
+
+
+def test_monthly_contract_has_no_week_letter():
+    assert options.is_monthly(["202402", "202402W2"]) and not options.is_monthly(["202507F1"])

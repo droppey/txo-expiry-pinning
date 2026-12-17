@@ -5,18 +5,22 @@ import pytest
 from study import stats
 
 
-def fake(effect=0.0, did_effect=0.0, seed=0, start="2013-01-01", end="2026-11-30", sd=1.0):
+def fake(effect=0.0, did_effect=0.0, seed=0, start="2013-01-01", end="2026-11-30", sd=1.0, drift=0.0):
     """Business days; Wednesdays are expiry days, and Fridays too from 2025-07-11. m is pure noise plus effects."""
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range(start, end)
     wd = dates.day_of_week
     post = dates >= pd.Timestamp("2025-07-11")
     expiry = (wd == 2) | ((wd == 4) & post)
-    m = rng.normal(0, sd, len(dates)) + effect * expiry + did_effect * ((wd == 4) & post)
+    side = rng.choice([-1.0, 1.0], len(dates))  # +1: K* above the 13:00 index
+    # m = (S − I)·side; an upward drift on expiry afternoons adds drift·side to m
+    m = rng.normal(0, sd, len(dates)) + effect * expiry + did_effect * ((wd == 4) & post) + drift * expiry * side
     d0 = rng.uniform(0.05, 2, len(dates))
     d1 = np.abs(d0 - m)
     return pd.DataFrame({"date": dates, "expiry": expiry, "weekday": wd, "m": m, "pull": d0 - d1, "d0": d0, "d1": d1,
                          "conc": rng.uniform(0.05, 0.3, len(dates)), "m_call": m, "m_put": m, "m_pain": m,
+                         "i1300": 100.0, "k_star": 100.0 + side, "monthly": expiry & (dates.day <= 7),
+                         "m_local": m, "d0_local": d0, "m_bps": m * 50,
                          "gap_flag": False, "missing_oi": False, "low_oi": False})
 
 
@@ -122,7 +126,7 @@ def test_all_tests_roles_and_labels():
     roles = [t["role"] for t in out]
     assert roles.count("main") == 1 and roles.count("secondary") == 3
     assert [t["label"] for t in out if t["role"] == "robust"] == list(stats.ROBUST)
-    assert [t["label"] for t in out if t["role"] == "exploratory"] == ["friday_did_all_days"]
+    assert [t["label"] for t in out if t["role"] == "exploratory"] == list(stats.EXPLORATORY)
 
 
 def test_same_seed_same_numbers():
@@ -136,3 +140,35 @@ def test_mde_finds_planted_size():
     other = other[~other.expiry]
     mde = stats.mde(other, n_expiry=600, sims=40, n_perm=100, step=0.05)
     assert 0.05 <= mde <= 0.4   # sd 1, n 600 vs 2,600 → about 0.13 by the usual formula
+
+
+def test_net_of_drift_removes_an_upward_drift():
+    r = stats.net_of_drift(fake(drift=0.5, seed=14), n_perm=200)
+    assert r["drift"]["effect"] == pytest.approx(0.5, abs=0.1) and r["drift"]["p1"] < 0.05
+    assert abs(r["effect"]) < 0.1 and not r["significant"]
+
+
+def test_net_of_drift_keeps_a_real_pull():
+    r = stats.net_of_drift(fake(effect=0.4, drift=0.5, seed=15), n_perm=200)
+    assert r["effect"] == pytest.approx(0.4, abs=0.1) and r["significant"]
+
+
+def test_net_of_drift_weights_both_sides_equally():
+    df = fake(seed=16)
+    r = stats.net_of_drift(df, n_perm=10)
+    above = df.k_star > df.i1300
+    cell = lambda e, a: df.m[(df.expiry == e) & (above == a)].mean()
+    assert r["effect"] == pytest.approx((cell(True, True) + cell(True, False) - cell(False, True) - cell(False, False)) / 2)
+
+
+def test_sample_can_filter_on_the_local_distance():
+    df = fake(seed=17)
+    df.loc[0, "d0_local"] = 0.01
+    assert 0 not in stats.sample(df, d0_max=None, col="d0_local").index and 0 in stats.sample(df).index
+
+
+def test_monthly_and_weekly_rows_split_the_expiry_days():
+    out = {t["label"]: t for t in stats.all_tests(fake(seed=18), n_perm=10, n_boot=0)}
+    main = out["main"]
+    assert out["monthly_expiry"]["n_expiry"] + out["weekly_expiry"]["n_expiry"] == main["n_expiry"]
+    assert out["monthly_expiry"]["n_other"] == out["weekly_expiry"]["n_other"] == main["n_other"]

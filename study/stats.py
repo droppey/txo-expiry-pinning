@@ -14,13 +14,16 @@ from study.config import (DATA_END, LANDING, MAIN_D0, MDE_PERM, MDE_SIMS, MDE_ST
 ALPHA = .05
 PLACEBO_FROM = "2018-01-01"
 ROBUST = ("all_days", "pull", "tue_thu_control", "k_call", "k_put", "k_max_pain", "since_2018", "d0_le_1", "d0_le_3")
+# 事後探索：外部審閱後加的（2026-12-18），定義在算結果之前寫進程式；不改事前登記的結論
+EXPLORATORY = ("friday_did_all_days", "net_of_drift", "monthly_expiry", "weekly_expiry", "local_k", "friday_did_local",
+               "main_bps")
 CHUNK = 500
 
 
-def sample(df: pd.DataFrame, d0_max: float | None = MAIN_D0, min_d0: float = MIN_D0) -> pd.DataFrame:
-    keep = ~df["gap_flag"] & ~df["missing_oi"] & ~df["low_oi"] & (df["d0"] >= min_d0)
+def sample(df: pd.DataFrame, d0_max: float | None = MAIN_D0, min_d0: float = MIN_D0, col: str = "d0") -> pd.DataFrame:
+    keep = ~df["gap_flag"] & ~df["missing_oi"] & ~df["low_oi"] & (df[col] >= min_d0)
     if d0_max is not None:
-        keep &= df["d0"] <= d0_max
+        keep &= df[col] <= d0_max
     return df[keep]
 
 
@@ -158,6 +161,38 @@ def dose(df: pd.DataFrame, n_perm: int = N_PERM, seed: int = SEED) -> dict:
     return _result(effect, (float(effect - 1.96 * se), float(effect + 1.96 * se)), fit.pvalues[2], p2, len(e), None)
 
 
+def net_of_drift(df: pd.DataFrame, n_perm: int = N_PERM, seed: int = SEED) -> dict:
+    """Split an expiry-afternoon drift from a move toward K*.
+
+    With side = sign(K* − I) and the raw move r = m·side, regress r on expiry, side and expiry·side. The expiry
+    coefficient is the drift; the product's coefficient is the move toward K*, which equals the expiry-minus-other
+    difference in m with days above and below K* weighted equally. The second p-value shuffles expiry within years.
+    """
+    side = np.sign(df["k_star"] - df["i1300"]).to_numpy(float)
+    d = df[side != 0]
+    side, e = side[side != 0], d["expiry"].to_numpy(bool)
+    m = d["m"].to_numpy(float)
+    x = sm.add_constant(np.column_stack([e, side, e * side]).astype(float))
+    fit = sm.OLS(m * side, x).fit(cov_type="cluster", cov_kwds={"groups": week_ids(d["date"])})
+    effect, se = fit.params[3], fit.bse[3]
+    up = side > 0
+    rng = np.random.default_rng(seed)
+    years = d["date"].dt.year.to_numpy()
+    extreme = 0
+    for start in range(0, n_perm, CHUNK):
+        lab = permute_within(e, years, min(CHUNK, n_perm - start), rng)
+        cell = [((lab == flag) & mask) for flag in (True, False) for mask in (up, ~up)]
+        mean = [(c @ m) / c.sum(1) for c in cell]
+        eff = (mean[0] + mean[1] - mean[2] - mean[3]) / 2
+        extreme += int((np.abs(eff) >= abs(effect) - 1e-12).sum())
+    p2 = (1 + extreme) / (1 + n_perm)
+    out = _result(effect, (float(effect - 1.96 * se), float(effect + 1.96 * se)), fit.pvalues[3], p2, e.sum(), (~e).sum())
+    b, sb = fit.params[1], fit.bse[1]
+    out["drift"] = {"effect": float(b), "ci_low": float(b - 1.96 * sb), "ci_high": float(b + 1.96 * sb),
+                    "p1": float(fit.pvalues[1])}
+    return out
+
+
 def mde(other: pd.DataFrame, n_expiry: int, sims: int = MDE_SIMS, n_perm: int = MDE_PERM, step: float = MDE_STEP,
         seed: int = SEED, power: float = .8, cap: float = 5.0) -> float:
     """Smallest added move δ (in strike gaps) the main test finds 80% of the time, from ordinary days only.
@@ -212,5 +247,16 @@ def all_tests(df: pd.DataFrame, n_perm: int = N_PERM, n_boot: int = N_BOOT, seed
         "d0_le_3": lambda: main_test(sample(df, d0_max=3), **kw),
     }
     out += [{"role": "robust", "label": label} | robust[label]() for label in ROBUST]
-    # 事後探索：主要樣本裡改制後的星期五幾乎都被 d0 ≤ 2 排除，改用全部日子；看過結果才加的，不算正式檢定
-    return out + [{"role": "exploratory", "label": "friday_did_all_days"} | did(sample(df, d0_max=None))]
+    local = sample(df, d0_max=None, col="d0_local")
+    post_hoc = {
+        # 主要樣本裡改制後的星期五幾乎都被 d0 ≤ 2 排除，改用全部日子；看過結果才加的
+        "friday_did_all_days": lambda: did(sample(df, d0_max=None)),
+        # 以下是外部審閱後加的
+        "net_of_drift": lambda: net_of_drift(main, n_perm=n_perm, seed=seed),
+        "monthly_expiry": lambda: main_test(main[~main["expiry"] | main["monthly"]], **kw),
+        "weekly_expiry": lambda: main_test(main[~main["expiry"] | ~main["monthly"]], **kw),
+        "local_k": lambda: main_test(local, col="m_local", **kw),
+        "friday_did_local": lambda: did(local, col="m_local"),
+        "main_bps": lambda: main_test(main, col="m_bps", **kw),
+    }
+    return out + [{"role": "exploratory", "label": label} | post_hoc[label]() for label in EXPLORATORY]

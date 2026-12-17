@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pandas as pd
 
-from study.config import LOW_OI_SHARE, MAX_GAP
+from study.config import LOCAL_GAPS, LOW_OI_SHARE, MAX_GAP
 
 SETTLE_FROM, SETTLE_TO, CLOSE = "13:00:00", "13:25:00", "13:30:00"
 
@@ -30,6 +30,13 @@ def k_star(oi: pd.DataFrame, prev_close: float, kind: str = "total") -> float:
         puts = (np.maximum(k[None, :] - k[:, None], 0) * oi["put_oi"].to_numpy()).sum(axis=1)
         return _pick(oi, pd.Series(calls + puts, index=oi.index), prev_close, "min")
     raise ValueError(kind)
+
+
+def k_local(oi: pd.DataFrame, i1300: float, prev_close: float, gaps: float = LOCAL_GAPS) -> float:
+    """Post hoc: the largest-OI strike within `gaps` strike gaps of the 13:00 index (gap measured at the nearest strike)."""
+    dist = (oi["strike"] - i1300).abs()
+    atm = oi.loc[dist.idxmin(), "strike"]
+    return k_star(oi[dist <= gaps * spacing(oi, atm)], prev_close)
 
 
 def spacing(oi: pd.DataFrame, k: float) -> float:
@@ -75,7 +82,7 @@ def day_row(day: pd.Timestamp, is_expiry: bool, oi: pd.DataFrame | None, prev_cl
     row = {"date": day, "expiry": bool(is_expiry), "weekday": day.day_of_week, "i1300": i1300, "s": s,
            "gap_flag": max_gap_seconds(ticks) > MAX_GAP, "missing_oi": oi is None}
     names = ["k_star", "g", "d0", "d1", "m", "pull", "conc", "total_oi",
-             "k_call", "k_put", "k_pain", "m_call", "m_put", "m_pain"]
+             "k_call", "k_put", "k_pain", "m_call", "m_put", "m_pain", "k_local", "d0_local", "m_local", "m_bps"]
     if oi is None:
         return row | dict.fromkeys(names, math.nan)
     k = k_star(oi, prev_close)
@@ -87,6 +94,10 @@ def day_row(day: pd.Timestamp, is_expiry: bool, oi: pd.DataFrame | None, prev_cl
         kk = k_star(oi, prev_close, kind)
         row[f"k_{tag}"] = kk
         row[f"m_{tag}"] = _move(i1300, s, kk, spacing(oi, kk))
+    kl = k_local(oi, i1300, prev_close)
+    gl = spacing(oi, kl)
+    row |= {"k_local": kl, "d0_local": abs(i1300 - kl) / gl, "m_local": _move(i1300, s, kl, gl),
+            "m_bps": row["m"] * g / i1300 * 1e4}
     return row
 
 

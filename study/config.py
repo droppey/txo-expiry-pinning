@@ -14,6 +14,7 @@ MIN_D0 = 0.05               # below this the direction toward K* means nothing
 LOW_OI_SHARE = 0.2          # drop days whose nearest-contract OI < 20% of that year's median
 MAX_GAP = 300               # seconds between ticks in 13:00-13:30
 LANDING = 0.5               # d1 <= half a gap counts as landing on K*
+LOCAL_GAPS = 5              # post hoc: the local target is the max-OI strike within 5 gaps of the 13:00 index
 SETTLE_TOL = 1.0            # own S vs official FSP, index points
 SETTLE_SHARE = 0.95
 

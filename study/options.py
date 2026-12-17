@@ -35,6 +35,11 @@ def expiries_from_oi(oi: pd.DataFrame, fsp: list[tuple[str, str, float]]) -> pd.
     return exp.astype({"fsp": "float64"}).sort_values(["date", "contract"], ignore_index=True)
 
 
+def is_monthly(contracts: list[str]) -> bool:
+    """Monthly contracts are plain YYYYMM; weeklies carry W or F."""
+    return any(c.isdigit() for c in contracts)
+
+
 def trading_days(oi: pd.DataFrame) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(sorted(oi["date"].unique()))
 

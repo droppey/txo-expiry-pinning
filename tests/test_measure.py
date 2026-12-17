@@ -118,3 +118,17 @@ def test_low_oi_day_is_flagged():
                           "total_oi": [1000.0, 150.0, 1000.0, 250.0]})
     # 2020 median is 1000 → 150 < 200 flagged; 2021 median is 250 → 250 kept
     assert measure.flag_low_oi(table).tolist() == [False, True, False, False]
+
+
+def test_local_k_star_ignores_a_far_open_interest_peak():
+    # The global peak sits 20 gaps away; the local target is the biggest strike within 5 gaps of the 13:00 index.
+    book = oi((0, 900, 900), (95, 0, 0), (100, 0, 0), (105, 30, 30), (110, 0, 0), (130, 40, 40), (150, 0, 0))
+    r = day([100.0] + [102.0] * 25, 102.0, book=book)
+    assert r["k_star"] == 0 and r["k_local"] == 105
+    assert r["d0_local"] == pytest.approx(1.0)
+    assert r["m_local"] == pytest.approx((r["s"] - 100) / 5)
+
+
+def test_m_bps_is_the_move_in_basis_points_of_the_index():
+    r = day([100.0] + [105.0] * 25, 105.0)
+    assert r["m_bps"] == pytest.approx(r["m"] * r["g"] / 100 * 1e4)
