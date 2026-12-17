@@ -6,9 +6,8 @@ T = pd.Timestamp
 
 
 def row(date, contract, strike, cp, oi):
-    """One raw TXO row as net.option_rows returns it (only the fields options.parse reads matter)."""
-    return [date, "TXO", f"{contract} ", f"{strike}.0000", cp, "-", "-", "-", "-", "0", "-", oi,
-            "-", "-", "-", "-", "", "一般", "-", "-", ""]
+    """One TXO row as net.option_rows returns it: date, contract, strike, call/put, open interest."""
+    return [date, contract, f"{strike}.0000", cp, oi]
 
 
 def expiries(*pairs):
@@ -95,8 +94,8 @@ def test_start_day_after_first_weekly():
     assert options.start_day(oi, days) == T("2012-11-29")
 
 
-def test_parse_unpadded_dates_and_16_columns():
-    # 2012 files: "2012/1/2" and no 是否因訊息面暫停交易 / 交易時段 columns
-    raw = ["2012/1/2", "TXO", "201201W1", "7000", "賣權", "0", "0", "0", "0", "0", "12", "7", "0", "0", "0", "0"]
+def test_parse_unpadded_dates():
+    # 2012 files write "2012/1/2"
+    raw = ["2012/1/2", "201201W1", "7000", "賣權", "7"]
     got = options.parse([raw]).iloc[0]
     assert got.date == T("2012-01-02") and got.oi == 7 and got.cp == "P"

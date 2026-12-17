@@ -50,7 +50,7 @@ def test_check_lists_post_reform_fridays_as_expiry():
 
 def test_check_contracts_last_day_matches_expiry():
     def row(date, contract):
-        return [date, "TXO", contract, "100", "買權", "-", "-", "-", "-", "0", "-", "1", "-", "-", "-", "-", "", "一般"]
+        return [date, contract, "100", "買權", "1"]
     oi = options.parse([row("2025/07/01", "202507W1"), row("2025/07/02", "202507W1"), row("2025/07/03", "202507W2")])
     exp = options.expiries([("2025-07-02", "202507W1", 1.0)])
     run.check_contracts(oi, exp, options.trading_days(oi))
@@ -61,7 +61,7 @@ def test_check_contracts_last_day_matches_expiry():
 
 def test_check_contracts_fsp_date_must_be_trading_day():
     def row(date, contract):
-        return [date, "TXO", contract, "100", "買權", "-", "-", "-", "-", "0", "-", "1", "-", "-", "-", "-", "", "一般"]
+        return [date, contract, "100", "買權", "1"]
     oi = options.parse([row("2025/07/02", "202507W1"), row("2025/07/07", "202507W2")])
     exp = options.expiries([("2025-07-02", "202507W1", 1.0), ("2025-07-05", "202507F1", 1.0)])
     with pytest.raises(ValueError, match="交易日"):

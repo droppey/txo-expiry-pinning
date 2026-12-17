@@ -5,13 +5,13 @@ CP = {"買權": "C", "賣權": "P"}
 
 
 def parse(rows: list[list[str]]) -> pd.DataFrame:
-    """Raw TXO regular-session rows → date, contract, strike, cp, oi ("-" means no open interest)."""
+    """net.option_rows rows → date, contract, strike, cp, oi ("-" means no open interest)."""
     df = pd.DataFrame({
-        "date": pd.to_datetime([r[0].strip() for r in rows], format="%Y/%m/%d"),
-        "contract": [r[2].strip() for r in rows],
-        "strike": [float(r[3]) for r in rows],
-        "cp": [CP[r[4].strip()] for r in rows],
-        "oi": [0 if r[11].strip() in ("", "-") else int(r[11].replace(",", "")) for r in rows],
+        "date": pd.to_datetime([r[0] for r in rows], format="%Y/%m/%d"),
+        "contract": pd.Categorical([r[1] for r in rows]),
+        "strike": [float(r[2]) for r in rows],
+        "cp": pd.Categorical([CP[r[3]] for r in rows]),
+        "oi": [0 if r[4] in ("", "-") else int(r[4].replace(",", "")) for r in rows],
     })
     return df.astype({"oi": "int64"})
 

@@ -24,9 +24,11 @@ FIRST_YEAR = 2012  # weekly TXO was first listed in 2012-11
 
 def load_options() -> tuple[pd.DataFrame, pd.DataFrame, pd.DatetimeIndex]:
     end = pd.Timestamp(FETCH_END)
-    rows = [r for y in range(FIRST_YEAR, end.year) for r in net.option_rows(year=y)]
-    rows += [r for m in range(1, end.month + 1) for r in net.option_rows(month=(end.year, m))]
-    oi = options.parse(rows)
+    # one file at a time, so only one year of raw rows is ever in memory
+    parts = [options.parse(net.option_rows(year=y)) for y in range(FIRST_YEAR, end.year)]
+    parts += [options.parse(net.option_rows(month=(end.year, m))) for m in range(1, end.month + 1)]
+    oi = pd.concat(parts, ignore_index=True)
+    oi["contract"] = oi["contract"].astype(str).astype("category")
     oi = oi[oi["date"] <= end]
     exp = options.expiries([r for y in range(FIRST_YEAR, end.year + 1) for r in net.fsp_table(y)])
     return oi, exp, options.trading_days(oi)
@@ -41,7 +43,7 @@ def fetch() -> None:
     oi, exp, days = load_options()
     sample = study_days(oi, days)
     wanted = days[(days >= days[days < sample[0]][-1]) & (days <= sample[-1])]  # one extra day for T−1's close
-    print(f"選擇權 {len(oi):,} 列，結算日 {exp['date'].nunique()} 天，研究期間 {sample[0]:%Y-%m-%d} 到 {sample[-1]:%Y-%m-%d}")
+    print(f"選擇權 {len(oi):,} 列，結算日 {exp['date'].nunique()} 天，研究期間 {sample[0]:%Y-%m-%d} 到 {sample[-1]:%Y-%m-%d}", flush=True)
     for i, day in enumerate(wanted, 1):
         net.intraday(f"{day:%Y-%m-%d}")
         if i % 100 == 0 or i == len(wanted):

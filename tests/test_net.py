@@ -77,7 +77,8 @@ def test_option_rows_keeps_txo_regular_session_only(tmp_raw, fake_download):
         z.writestr("2013_opt.csv", body)
     fake_download(buf.getvalue())
     rows = net.option_rows(year=2013)
-    assert len(rows) == 1 and rows[0][1] == "TXO" and rows[0][17] == "一般"
+    # only the five fields the study reads are kept: date, contract, strike, call/put, open interest
+    assert rows == [["2013/01/02", "201301W2", "7600", "買權", "5"]]
 
 
 HEADER16 = "交易日期,契約,到期月份(週別),履約價,買賣權,開盤價,最高價,最低價,收盤價,成交量,結算價,未沖銷契約數,最後最佳買價,最後最佳賣價,歷史最高價,歷史最低價"

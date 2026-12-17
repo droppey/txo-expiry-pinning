@@ -64,12 +64,15 @@ def _option_csv(body: bytes, what: str) -> list[list[str]]:
         if not rows or rows[0][0].strip() != "交易日期":
             raise RuntimeError(f"TAIFEX {what}: the reply is not an option price file")
         # Files before the 2017 night session have no 交易時段 column: every row is the regular session.
-        out += [r for r in rows[1:] if r[1].strip() == "TXO" and (len(r) <= 17 or r[17].strip() == "一般")]
+        # Keep only date, contract, strike, call/put, open interest: whole rows for 14 years do not fit in memory.
+        out += [[r[0].strip(), r[2].strip(), r[3].strip(), r[4].strip(), r[11].strip()] for r in rows[1:]
+                if r[1].strip() == "TXO" and (len(r) <= 17 or r[17].strip() == "一般")]
+        del rows
     return out
 
 
 def option_rows(year: int | None = None, month: tuple[int, int] | None = None) -> list[list[str]]:
-    """TXO regular-session rows of one yearly file, or of one month (for the year with no yearly file yet)."""
+    """TXO regular-session [date, contract, strike, call/put, open interest] of one yearly file, or one month."""
     if year is not None:
         name, form = f"{year}", {"down_type": "2", "his_year": str(year)}
     else:
