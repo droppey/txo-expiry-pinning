@@ -38,3 +38,12 @@ def test_headline_matches_the_main_test():
 def test_exploratory_and_unanswerable_friday_test_are_labeled():
     assert TESTS["friday_did"]["n_expiry"] <= 5 and "事後探索" in HTML and "答不了" in HTML
     assert TESTS["friday_did_all_days"]["role"] == "exploratory"
+
+
+def test_readme_numbers_match_data():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    m = TESTS["main"]
+    for x in (-m["effect"], m["p1"], m["p2"]):
+        assert f"{x:.3f}" in readme
+    assert f"−{-m['ci_low']:.3f} 到 +{m['ci_high']:.3f}" in readme and f"{DATA['mde']['mde_g']:.2f} 個間距" in readme
+    assert f"{DATA['meta']['n_days']:,} 個交易日" in readme
