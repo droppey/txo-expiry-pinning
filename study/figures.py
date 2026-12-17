@@ -106,14 +106,30 @@ def did(res: dict, out: Path) -> None:
         _save(fig, out)
 
 
+THIN = 20  # years with fewer expiry days than this are drawn hollow and labelled with n, as on the site
+
+
+def thin_years(rows: list[dict]) -> list[int]:
+    return [r["year"] for r in rows if r["n_expiry"] < THIN]
+
+
 def by_year(res: dict, out: Path) -> None:
-    """Figure 4: expiry-day minus other-day mean move, by year."""
+    """Figure 4: expiry-day minus other-day mean move, by year; thin years hollow, with their n."""
     rows = res["by_year"]
+    thin = thin_years(rows)
     with plt.rc_context(STYLE):
         fig, ax = plt.subplots(figsize=(6.5, 2.6))
         ax.axhline(0, color=AXIS, linewidth=0.8)
-        ax.plot([r["year"] for r in rows], [r["effect"] for r in rows], color=BLUE, linewidth=2, marker="o",
+        ax.plot([r["year"] for r in rows], [r["effect"] for r in rows], color=BLUE, linewidth=1, linestyle=DASH)
+        full = [r for r in rows if r["year"] not in thin]
+        ax.plot([r["year"] for r in full], [r["effect"] for r in full], color=BLUE, linewidth=2, marker="o",
                 markersize=5, markeredgecolor="white", markeredgewidth=1.5)
+        for r in rows:
+            if r["year"] in thin:
+                ax.plot(r["year"], r["effect"], marker="o", markersize=5, color="white", markeredgecolor=BLUE,
+                        markeredgewidth=1.5)
+                ax.annotate(f"n = {r['n_expiry']}", (r["year"], r["effect"]), textcoords="offset points",
+                            xytext=(0, 7 if r["effect"] >= 0 else -12), ha="center", fontsize=7.5, color=INK2)
         ax.set_xticks([r["year"] for r in rows], [str(r["year"])[2:] for r in rows])
         ax.set_title("Expiry-day minus other-day mean move toward K*, by year (strike gaps)", loc="left", fontsize=8.5)
         _save(fig, out)

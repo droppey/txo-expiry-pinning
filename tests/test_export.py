@@ -88,3 +88,33 @@ def test_example_y_range_ignores_a_far_k_star():
     assert not show and lo > 90 and hi < 120
     lo, hi, show = figures.example_range([100.0, 110.0, 105.0], k_star=115.0, g=5.0)
     assert show and lo <= 100 and hi >= 115
+
+
+def test_filters_step_down_to_the_main_sample():
+    p = payload()
+    steps = p["filters"]
+    assert [s["step"] for s in steps] == ["all", "gap", "missing_oi", "low_oi", "min_d0", "max_d0"]
+    assert steps[0]["expiry"] == p["meta"]["n_expiry"] and steps[0]["other"] == p["meta"]["n_other"]
+    assert steps[-1]["expiry"] == p["meta"]["n_main_expiry"] and steps[-1]["other"] == p["meta"]["n_main_other"]
+    assert all(a["expiry"] >= b["expiry"] and a["other"] >= b["other"] for a, b in zip(steps, steps[1:]))
+
+
+def test_summary_describes_both_groups_in_points():
+    days = fake_days()
+    main = stats.sample(days)
+    s = payload()["summary"]
+    e = main[main.expiry]
+    assert s["expiry"]["move_sd"] == pytest.approx((e.s - e.i1300).std(), abs=1e-5)
+    assert s["expiry"]["dist"] == pytest.approx((e.k_star - e.i1300).abs().mean(), abs=1e-5)
+    assert s["expiry"]["above"] == pytest.approx((e.k_star > e.i1300).mean(), abs=1e-5)
+    assert {"index", "g", "move_mean", "dist_all_median"} <= s["other"].keys()
+
+
+def test_mde_in_basis_points_spans_the_main_sample():
+    lo, hi = payload()["summary"]["mde_bps"]
+    assert lo == pytest.approx(hi) == pytest.approx(0.12 * 50 / 100 * 1e4)  # fake days: g 50, index 100
+
+
+def test_by_year_figure_marks_thin_years():
+    rows = [{"year": 2023, "n_expiry": 40}, {"year": 2024, "n_expiry": 9}, {"year": 2026, "n_expiry": 3}]
+    assert figures.thin_years(rows) == [2024, 2026]

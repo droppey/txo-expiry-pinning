@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from study import stats
-from study.config import REFORM
+from study.config import MAIN_D0, MIN_D0, REFORM
 
 EDGES = np.arange(-3, 3.001, 0.25)  # histogram of m, in strike gaps; values outside fall off the ends
 DID_FROM = "2023-01"                 # two and a half years before the Friday reform
@@ -14,6 +14,32 @@ DID_FROM = "2023-01"                 # two and a half years before the Friday re
 
 def _excluded(days: pd.DataFrame, flag: str) -> dict:
     return {"expiry": int(days.loc[days["expiry"], flag].sum()), "other": int(days.loc[~days["expiry"], flag].sum())}
+
+
+def filters(days: pd.DataFrame) -> list[dict]:
+    """How the full calendar narrows to the main sample, one exclusion rule at a time."""
+    rules = [("all", True), ("gap", ~days["gap_flag"]), ("missing_oi", ~days["missing_oi"]), ("low_oi", ~days["low_oi"]),
+             ("min_d0", days["d0"] >= MIN_D0), ("max_d0", days["d0"] <= MAIN_D0)]
+    keep, out = pd.Series(True, index=days.index), []
+    for step, rule in rules:
+        keep &= rule
+        out.append({"step": step, "expiry": int((keep & days["expiry"]).sum()), "other": int((keep & ~days["expiry"]).sum())})
+    return out
+
+
+def summary(days: pd.DataFrame, mde_g: float) -> dict:
+    """Index points, main sample unless noted; dist_all_median uses every distance at 13:00."""
+    main, wide = stats.sample(days), stats.sample(days, d0_max=None)
+    out = {}
+    for key, flag in (("expiry", True), ("other", False)):
+        d, w = main[main["expiry"] == flag], wide[wide["expiry"] == flag]
+        move = d["s"] - d["i1300"]
+        out[key] = {"index": d["i1300"].mean(), "g": d["g"].mean(), "dist": (d["k_star"] - d["i1300"]).abs().mean(),
+                    "dist_all_median": (w["k_star"] - w["i1300"]).abs().median(), "above": (d["k_star"] > d["i1300"]).mean(),
+                    "move_mean": move.mean(), "move_sd": move.std()}
+    bps = mde_g * main["g"] / main["i1300"] * 1e4
+    out["mde_bps"] = [bps.min(), bps.max()]
+    return out
 
 
 def build(days: pd.DataFrame, tests: list[dict], mde: dict, example_date: str,
@@ -36,6 +62,8 @@ def build(days: pd.DataFrame, tests: list[dict], mde: dict, example_date: str,
                  "excluded": {"gap": _excluded(days, "gap_flag"), "missing_oi": _excluded(days, "missing_oi"),
                               "low_oi": _excluded(days, "low_oi")}},
         "mde": mde,
+        "filters": filters(days),
+        "summary": summary(days, mde["mde_g"]),
         "tests": tests,
         "by_year": stats.by_year(main),
         "example_day": {"date": example_date, "ticks": [list(t) for t in example_ticks], "k_star": ex["k_star"],
