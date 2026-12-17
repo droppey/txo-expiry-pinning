@@ -240,6 +240,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
       <li><a href="#fig3">圖 3 星期五改制</a></li>
       <li><a href="#fig4">圖 4 逐年</a></li>
       <li><a href="#table1">表 1 所有檢定</a></li>
+      <li><a href="#posthoc">外部審閱後加的檢查</a></li>
       <li><a href="#method">方法、資料與限制</a></li>
     </ul>
   </nav>
@@ -253,7 +254,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
   <section aria-labelledby="h1">
     <h2 id="h1">怎麼量：拿一個結算日當例子</h2>
-    <p class="lead">期交所把 13:00 之後到 13:25 的每一筆指數，加上 13:30 的收盤，取簡單平均，當作結算價。13:25 以後是收盤集合競價，指數停住不動。如果有人想把結算價推向某個履約價，就得在這半小時裡推。</p>
+    <p class="lead">期交所把 13:00 之後到 13:25 的每一筆指數，加上 13:30 的收盤，取簡單平均，當作結算價。13:25 以後是收盤集合競價，指數停住不動。這裡量的是這半小時裡指數往目標走了多少。如果有人在 13:00 以前就把指數推到某個價位、再守住，結算價一樣會受影響，這種情況這裡量不到。</p>
     <figure class="exhibit" id="fig1">
       <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">圖 1</span><span id="fig1-title">一個結算日 12:55 到 13:30 的加權指數</span></span><span class="unit">單位：點</span></figcaption>
       <div class="chart" id="c1"></div>
@@ -309,8 +310,17 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     <figure class="exhibit">
       <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 1</span>結算日比平常日多往目標靠多少</span><span class="unit">單位見註</span></figcaption>
       <div class="table-scroll" id="ttests"></div>
-      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。例外：「收在目標半個間距內」是比例差，單位是百分點；「集中度」是未平倉集中度每多 10 個百分點，拉近幅度多多少。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次，結算日波動比較大時這個 p 值會偏小，所以要兩個都過才算；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
+      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。例外：「收在目標半個間距內」是比例差，單位是百分點，而且沒有排除 13:00 離目標不到 0.05 個間距的日子，所以天數比主要檢定多；「扣掉午後漂移」的第一個 p 來自以週為群的迴歸；「改用指數的基點」單位是基點（萬分之一）；「集中度」是未平倉集中度每多 10 個百分點，拉近幅度多多少。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次，結算日波動比較大時這個 p 值會偏小，所以要兩個都過才算；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
     </figure>
+  </section>
+
+  <section aria-labelledby="posthoc">
+    <h2 id="posthoc">外部審閱後加的檢查</h2>
+    <p class="lead">網站和論文公開後，有人審閱並指出幾個事先定的檢定沒回答到的問題。下面這些檢查的定義先寫進程式才跑，但當時已經知道主要結果，所以全部算事後探索，列在表 1 最後一組，不改變上面的結論。</p>
+    <p id="s-drift"></p>
+    <p id="s-monthly"></p>
+    <p id="s-local"></p>
+    <p id="s-bps"></p>
   </section>
 
   <section aria-labelledby="method" class="prose">
@@ -346,6 +356,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
     <h3>看到結果之後改過的地方</h3>
     <ul>
+      <li>外部審閱之後：加了「外部審閱後加的檢查」那一節和表 2，也修正了一句話。原本寫「想推結算價就得在最後半小時推」，但 13:00 以前把指數推到位、再守住也有效。事先定的結論都沒有變。</li>
       <li>結算價的時段：原本把 13:00:00 那一筆也算進平均。寫論文時查期交所的規則原文，是「13:00（不含）至 13:25（含）」。改過之後，自己算的結算價四捨五入，跟官方 795 天全部一模一樣；改之前只有約九成三一樣。所有數字都重算，結論沒有變，數字只在小數第三位動。</li>
     </ul>
 
@@ -356,12 +367,18 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
       <li>盤中指數：<a href="https://www.twse.com.tw/zh/trading/historical/mi-5mins-index.html" rel="noopener">臺灣證券交易所每 5 秒指數統計</a>，2014 年 2 月以前每 15 秒一筆，2014 年底以前每 10 秒一筆。</li>
       <li id="li-check"></li>
     </ul>
+    <figure class="exhibit">
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 2</span>樣本怎麼篩出來、長什麼樣子</span><span class="unit">單位：天、點</span></figcaption>
+      <div class="table-scroll" id="tsample"></div>
+      <p class="source">篩選規則依序套用，每一列是套用後剩下的天數。下半部是主要樣本的平均；「篩距離前的中位數」用的是通過前四條規則的所有日子。</p>
+    </figure>
 
     <h3>限制</h3>
     <ul>
       <li><b>結算日多數是星期三。</b>主要檢定比的是結算日和平常日，星期三本身如果有什麼特性，會混在結果裡。只用星期二、四當對照，結果差不多（表 1）。</li>
-      <li><b>目標履約價越來越遠。</b>近幾年未平倉最多的，常是很久以前指數還低時留下的深價外賣權，例如圖 1。所以 13:00 離目標 2 個間距以內的日子越來越少，2024 年以後每年不到 15 天，星期五改制那題才會答不了。</li>
+      <li><b>目標履約價越來越遠。</b>近幾年未平倉最多的，常是很久以前指數還低時留下的深價外賣權，例如圖 1。所以 13:00 離目標 2 個間距以內的日子越來越少，2024 年以後每年不到 15 天，星期五改制那題才會答不了。改用 13:00 附近的目標，樣本就回來了（見外部審閱後加的檢查）。</li>
       <li><b>只看收盤前半小時。</b>如果有人在更早的時候就把指數推向某個價位，這裡量不到。</li>
+      <li><b>總未平倉分不出造市商是淨買方還是淨賣方。</b>造市商是淨買方時，避險會把指數拉向履約價；是淨賣方時反而會推開。兩種日子混在一起，平均起來可能互相抵銷。</li>
       <li><b>就算有差別，也看不出是誰造成的。</b>造市商避險、有人刻意拉抬，或只是結算日的成交比較多，都可能讓結果不同。</li>
       <li><b>不含夜盤。</b>未平倉只用一般交易時段的數字。</li>
     </ul>
@@ -567,7 +584,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   $("q-n").textContent = num(main.n_expiry, 0) + " 個結算日、" + num(main.n_other, 0) + " 個平常日";
   $("q-all").textContent = num(M.n_expiry, 0) + " 個結算日、" + num(M.n_other, 0) + " 個平常日";
   $("answer").textContent = "結算日比平常日平均多往目標靠 " + gap(main.effect) + " 個履約價間距，負號表示略微遠離；95% 信賴區間 " + ci(main) +
-    "，不顯著（" + both(main) + "）。信賴區間的上限只有 " + gap(main.ci_high) + "，已經排除 " + num(mde, 2) + " 個間距（大約 " + num(mde * 50, 0) + " 點）以上的拉近；這個大小是看結果之前算好的能測到的最小效果。";
+    "，不顯著（Welch t 檢定 p = " + pval(main.p1) + "，同一年內重排 p = " + pval(main.p2) + "，兩個都要小於 0.05 才算）。信賴區間的上限只有 " + gap(main.ci_high) + "，已經排除 " + num(mde, 2) + " 個間距（大約 " + num(mde * 50, 0) + " 點）以上的拉近；這個大小是看結果之前算好的能測到的最小效果。";
 
   var NAME = {
     main: ["結算日比平常日", "多數結算日是星期三"],
@@ -583,7 +600,13 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     since_2018: ["只用 2018 年以後", ""],
     d0_le_1: ["13:00 離目標 1 個間距以內", ""],
     d0_le_3: ["13:00 離目標 3 個間距以內", ""],
-    friday_did_all_days: ["星期五改制前後，全部日子", "看到結果後才加的"]
+    friday_did_all_days: ["星期五改制前後，全部日子", "看到結果後才加的"],
+    net_of_drift: ["扣掉結算日午後漂移", "目標在上方和下方的日子各占一半權重"],
+    monthly_expiry: ["只看月選結算日", ""],
+    weekly_expiry: ["只看週選結算日", ""],
+    local_k: ["目標改成 13:00 附近", "指數上下 5 個間距內未平倉最多"],
+    friday_did_local: ["星期五改制前後，13:00 附近的目標", ""],
+    main_bps: ["改用指數的基點當單位", "單位：基點"]
   };
 
   // ---------- figure 1 ----------
@@ -685,6 +708,33 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   $("mde-text").textContent = "只用平常日模擬：在 " + num(S.mde.n_expiry_assumed, 0) + " 個假的結算日裡加進一個固定的拉近幅度，看要多大才有八成機會讓兩種檢定都通過。答案是 " +
     num(mde, 2) + " 個間距。這是在看結算日的結果之前就算好、先存進 git 的。它假設結算日和平常日一樣吵，實際上結算日的波動比較大，所以檢定沒有原本估的那麼靈敏；不過信賴區間已經直接排除了這個大小的拉近。";
   $("li-check").textContent = "對帳：自己照規則算的結算價，跟期交所公布的最後結算價比，" + num(M.n_expiry, 0) + " 個結算日全部差在 1 點以內。";
+
+  // ---------- outside review ----------
+  var SU = S.summary, ND = T.net_of_drift, MO = T.monthly_expiry, WK = T.weekly_expiry, LK = T.local_k, FL = T.friday_did_local, BP = T.main_bps;
+  function pct(x) { return num(x * 100, 1) + "%"; }
+  $("s-drift").textContent = "結算日午後漂移：結算日下午整體比平常日多漲 " + gap(ND.drift.effect) + " 個間距（p = " + pval(ND.drift.p1) + "），這是真的。但目標在指數上方的日子，結算日占 " +
+    pct(SU.expiry.above) + "、平常日占 " + pct(SU.other.above) + "，都差不多一半，所以漂移幾乎沒有影響主要結果。把上方和下方的日子各給一半權重、扣掉漂移後，結算日多往目標靠 " +
+    gap(ND.effect) + " 個間距，區間 " + ci(ND) + "（" + both(ND) + "），跟主要檢定幾乎一樣。";
+  $("s-monthly").textContent = "月選和週選分開：月選結算日（期貨也在同一天、用同樣的平均結算，部位比較大）是 " + gap(MO.effect) + "，共 " + MO.n_expiry + " 天（" + both(MO) +
+    "）；週選結算日是 " + gap(WK.effect) + "（" + both(WK) + "）。兩個都沒有同時通過兩種檢定，方向也跟主要結果一樣。";
+  $("s-local").textContent = "目標改成 13:00 附近：未平倉最多的常是深價外賣權，結算那天下午幾乎沒人需要為它避險；文獻講的釘住效果，靠的是價平附近的選擇權。改用 13:00 指數上下 5 個間距內未平倉最多的履約價，主要樣本回到 " +
+    num(LK.n_expiry, 0) + " 個結算日、" + num(LK.n_other, 0) + " 個平常日，近幾年也包含在內，結果是 " + gap(LK.effect) + "，區間 " + ci(LK) + "（" + both(LK) + "）。用這個目標重做星期五改制，改制後有 " +
+    FL.n_expiry + " 個星期五，結果是 " + gap(FL.effect) + "，區間 " + ci(FL) + "（" + both(FL) + "）：改制後星期五沒有更靠近目標。";
+  $("s-bps").textContent = "換單位：履約價間距多半一直是 50 點，指數卻漲了好幾倍，所以一個間距占指數的比例越來越小，近幾年的數字也越來越吵。改用指數的基點（萬分之一）當單位，等於讓早期的日子權重變大，結果是 " +
+    num(BP.effect, 2, true) + " 個基點，區間 " + ci(BP, function (v) { return num(v, 2, true); }) + "（" + both(BP) + "），同時通過兩種檢定，但方向是遠離目標，不是靠近。跟穩健性檢定裡那幾個負的結果一樣，這不是被拉近的證據；它也是 " +
+    S.tests.filter(function (t) { return t.role === "exploratory"; }).length + " 個事後檢查之一，要同樣保守地看。";
+  var FS = { all: "全部交易日", gap: "去掉盤中資料缺口超過 5 分鐘", missing_oi: "去掉前一天沒有未平倉", low_oi: "去掉未平倉不到當年中位數五分之一",
+             min_d0: "去掉 13:00 離目標不到 0.05 個間距", max_d0: "去掉 13:00 離目標超過 2 個間距（主要樣本）" };
+  var SR = [["13:00 指數，平均", "index", 0], ["目標附近的履約價間距，平均", "g", 1], ["13:00 離目標的距離，平均", "dist", 1],
+            ["13:00 離目標的距離，篩距離前的中位數", "dist_all_median", 1], ["目標在指數上方的比例", "above", -1],
+            ["13:00 到結算價的移動，平均", "move_mean", 2], ["13:00 到結算價的移動，標準差", "move_sd", 1]];
+  table($("tsample"), ["", "結算日", "平常日"], [{ group: "每條規則之後剩下的天數" }].concat(
+    S.filters.map(function (f) { return { cells: [FS[f.step], num(f.expiry, 0), num(f.other, 0)] }; }),
+    [{ group: "主要樣本，單位：點" }],
+    SR.map(function (r) {
+      var f = function (v) { return r[2] < 0 ? pct(v) : num(v, r[2]); };
+      return { cells: [r[0], f(SU.expiry[r[1]]), f(SU.other[r[1]])] };
+    })));
 
   function draw() { fig1(); fig2(); fig3(); fig4(); }
   draw();

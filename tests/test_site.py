@@ -56,3 +56,16 @@ def test_review_caveats_on_site_and_readme():
     assert "一樣吵" in HTML and "一樣吵" in readme             # the MDE assumed expiry days as noisy as other days
     assert "不代表結算日被推離" in HTML and "不代表結算日被推離" in readme
     assert "也小到這份資料測不出來" not in HTML and "也小到測不出來" not in readme
+
+
+def test_outside_review_answered_on_site():
+    from study import stats
+    assert "就得在這半小時裡推" not in HTML                  # a push before 13:00 also moves the average
+    assert all(f"{label}:" in HTML for label in stats.EXPLORATORY)  # every post hoc row has a name in table 1
+    assert 'id="posthoc"' in HTML and 'href="#posthoc"' in HTML and 'id="tsample"' in HTML
+    assert "淨買方" in HTML and "淨賣方" in HTML              # total OI mixes long- and short-gamma days
+    assert "同一年內重排 p" in HTML                           # the answer names which p is which
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "只能在這半小時裡拉" not in readme and "外部審閱" in readme
+    assert f"樣本回到 {TESTS['local_k']['n_expiry']} 個結算日" in readme
+    assert f"改制後有 {TESTS['friday_did_local']['n_expiry']} 個星期五" in readme
