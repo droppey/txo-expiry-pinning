@@ -1,6 +1,7 @@
 import json
 import math
 
+import pytest
 import numpy as np
 import pandas as pd
 
@@ -43,6 +44,17 @@ def test_distribution_shares_sum_to_one_or_less():
 def test_did_series_has_both_groups():
     s = payload()["did_series"]
     assert len(s["month"]) == len(s["friday"]) == len(s["mon_tue"]) and s["month"][0] == "2023-01"
+
+
+@pytest.mark.filterwarnings("ignore:The design matrix is rank-deficient")  # 主要樣本的改制後星期五被清空，正是要測的情況
+def test_did_series_uses_all_days_like_the_exploratory_did():
+    days = fake_days()
+    far = days.index[(days.weekday == 4) & (days.date >= "2025-07-11")]
+    days.loc[far, "d0"] = 5.0
+    days.loc[far, "m"] = 9.0
+    s = export.clean(export.build(days, stats.all_tests(days, n_perm=20, n_boot=20), {"mde_g": 0.12}, "2026-11-18",
+                                  [("13:00:00", 100.0)]))["did_series"]
+    assert 9.0 in s["friday"]
 
 
 def test_clean_rounds_and_has_no_nan():

@@ -122,6 +122,7 @@ def test_all_tests_roles_and_labels():
     roles = [t["role"] for t in out]
     assert roles.count("main") == 1 and roles.count("secondary") == 3
     assert [t["label"] for t in out if t["role"] == "robust"] == list(stats.ROBUST)
+    assert [t["label"] for t in out if t["role"] == "exploratory"] == ["friday_did_all_days"]
 
 
 def test_same_seed_same_numbers():

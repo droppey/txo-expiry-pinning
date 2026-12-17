@@ -22,8 +22,9 @@ def build(days: pd.DataFrame, tests: list[dict], mde: dict, example_date: str,
     ex = days.loc[days["date"] == pd.Timestamp(example_date)].iloc[0]
     hist = {k: (np.histogram(main.loc[main["expiry"] == flag, "m"], EDGES)[0] / (main["expiry"] == flag).sum()).tolist()
             for k, flag in (("expiry", True), ("other", False))}
-    month = main["date"].dt.strftime("%Y-%m")
-    recent = main[month >= DID_FROM]
+    wide = stats.sample(days, d0_max=None)  # 跟事後探索的 DiD 用同一個樣本
+    month = wide["date"].dt.strftime("%Y-%m")
+    recent = wide[month >= DID_FROM]
     fri = recent[recent["weekday"] == 4].groupby(month)["m"].mean()
     mon_tue = recent[recent["weekday"].isin([0, 1])].groupby(month)["m"].mean()
     months = sorted(set(month[month >= DID_FROM]))

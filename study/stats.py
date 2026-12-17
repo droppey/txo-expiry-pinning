@@ -211,4 +211,6 @@ def all_tests(df: pd.DataFrame, n_perm: int = N_PERM, n_boot: int = N_BOOT, seed
         "d0_le_1": lambda: main_test(sample(df, d0_max=1), **kw),
         "d0_le_3": lambda: main_test(sample(df, d0_max=3), **kw),
     }
-    return out + [{"role": "robust", "label": label} | robust[label]() for label in ROBUST]
+    out += [{"role": "robust", "label": label} | robust[label]() for label in ROBUST]
+    # 事後探索：主要樣本裡改制後的星期五幾乎都被 d0 ≤ 2 排除，改用全部日子；看過結果才加的，不算正式檢定
+    return out + [{"role": "exploratory", "label": "friday_did_all_days"} | did(sample(df, d0_max=None))]
