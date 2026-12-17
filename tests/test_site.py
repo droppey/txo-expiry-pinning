@@ -47,3 +47,12 @@ def test_readme_numbers_match_data():
         assert f"{x:.3f}" in readme
     assert f"−{-m['ci_low']:.3f} 到 +{m['ci_high']:.3f}" in readme and f"{DATA['mde']['mde_g']:.2f} 個間距" in readme
     assert f"{DATA['meta']['n_days']:,} 個交易日" in readme
+
+
+def test_review_caveats_on_site_and_readme():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "星期四沒有改制" not in HTML                      # the reform changed Thursday's nearest contract too
+    assert "沒有參考價值" in HTML                            # placebo dates predate the noisier recent years
+    assert "一樣吵" in HTML and "一樣吵" in readme             # the MDE assumed expiry days as noisy as other days
+    assert "不代表結算日被推離" in HTML and "不代表結算日被推離" in readme
+    assert "也小到這份資料測不出來" not in HTML and "也小到測不出來" not in readme

@@ -93,7 +93,7 @@
 #pad(x: 2.2em)[
   #set text(size: 9.8pt)
   #set par(first-line-indent: 0em)
-  *Abstract.* Traders in Taiwan say that on option expiry days the TAIEX is drawn to the strike with the largest open interest. TAIEX options settle on the average of the index over the last half hour of trading, so any pull must happen in that window. Using five-second index data and daily open interest for #int(r.meta.n_expiry) expiry days from #yr(r.meta.start) to #yr(r.meta.end), I compare how far the index moves toward that strike between 13:00 and the settlement average on expiry days and on other days. The pre-specified main test finds no pull: expiry days move #sg(M.effect) strike gaps relative to other days (95 percent interval #ci(M)#[;] #ps(M)), and the upper end of the interval lies below the smallest effect the design could detect, #fmt(D.mde_g, d: 2) gaps, fixed before the expiry days were examined. Three of nine robustness checks find expiry days moving slightly _away_ from the target. A second question, whether Fridays drew closer after Friday weekly options began in 2025, cannot be answered with the pre-specified sample, which keeps only #nw(F.n_expiry) post-reform Friday.
+  *Abstract.* Traders in Taiwan say that on option expiry days the TAIEX is drawn to the strike with the largest open interest. TAIEX options settle on the average of the index over the last half hour of trading, so any pull must happen in that window. Using five-second index data and daily open interest for #int(r.meta.n_expiry) expiry days from #yr(r.meta.start) to #yr(r.meta.end), I compare how far the index moves toward that strike between 13:00 and the settlement average on expiry days and on other days. The pre-specified main test finds no pull: expiry days move #sg(M.effect) strike gaps relative to other days (95 percent interval #ci(M)#[;] #ps(M)), and the upper end of the interval lies below the smallest effect the design could detect, #fmt(D.mde_g, d: 2) gaps, fixed before the expiry days were examined. Three of nine robustness checks give significant negative estimates, which reflect volatility and upward drift on expiry afternoons rather than a push away from the target. A second question, whether Fridays drew closer after Friday weekly options began in 2025, cannot be answered with the pre-specified sample, which keeps only #nw(F.n_expiry) post-reform Friday.
   #v(0.4em)
   *JEL:* G13, G14. #h(1em) *Keywords:* option expiration, pinning, settlement price, TAIEX options.
 ]
@@ -104,7 +104,7 @@ Stock prices cluster at option strike prices on expiration dates, an effect attr
 
 Taiwan's index options are a useful case for three reasons. They are among the most heavily traded index options in Asia, with weekly expiries since 2012. Their final settlement price is not one closing print but an average over the last half hour, which should make a pull harder. And in 2025 the exchange added options expiring on Fridays, turning a day that had never been an expiry day into one.
 
-The question here, fixed in a design document committed before any result was computed (commit 8bb4c02), is whether the index moves toward the strike with the largest open interest during the settlement window more on expiry days than on other days. It does not. If anything, it moves slightly away.
+The question here, fixed in a design document committed before any result was computed (commit 8bb4c02), is whether the index moves toward the strike with the largest open interest during the settlement window more on expiry days than on other days. It does not; the estimate points slightly away, though not significantly.
 
 = Institutional background
 
@@ -129,15 +129,15 @@ The final settlement price of TAIEX options is the simple average of every index
 
 Let $I$ be the index at 13:00, $S$ the settlement average computed by the exchange's rule (on other days, the same average), and $g$ the gap between adjacent strikes at $K^*$, mostly 50 points. The move toward the target is
 $ m = (S - I) dot "sign"(K^* - I) \/ g , $
-positive when the index moves toward $K^*$ and negative when it moves away. Unlike the change in distance to $K^*$, $m$ does not reward a day that overshoots the target. Days that start within 0.05 gaps of $K^*$ are left out, since any move is then away from it.
+positive when the index moves toward $K^*$ and negative when it moves away. Unlike the change in distance to $K^*$, $m$ is not pushed down by volatility alone: a day that moves past the target still counts as a move toward it. Days that start within 0.05 gaps of $K^*$ are left out, since any move is then away from it.
 
 The main sample keeps days on which the index at 13:00 is within two gaps of $K^*$; a target farther away cannot be reached in half an hour. It contains #int(M.n_expiry) expiry days and #int(M.n_other) other days. Days are also dropped when open interest is under a fifth of its yearly median or the intraday data have a gap of more than five minutes.
 
 == Tests
 
-The main test compares the mean of $m$ on expiry days with that on other days. The first _p_-value is from Welch's _t_-test @welch1947. The second comes from reassigning the expiry label at random within each calendar year 10,000 times. A result counts as significant only if both are below 0.05. Confidence intervals come from a bootstrap that resamples whole weeks.
+The main test compares the mean of $m$ on expiry days with that on other days. The first _p_-value is from Welch's _t_-test @welch1947. The second comes from reassigning the expiry label at random within each calendar year 10,000 times. Shuffling the raw difference understates the _p_-value when the smaller group is the noisier one, as expiry days are here; a result counts as significant only if both are below 0.05, so the Welch test binds. Confidence intervals come from a bootstrap that resamples whole weeks.
 
-Before the expiry days were examined, the smallest detectable effect was computed from the other days alone: add a constant to the $m$ of #int(D.n_expiry_assumed) randomly chosen days and find the smallest constant that both tests detect 80 percent of the time. It is #fmt(D.mde_g, d: 2) gaps (commit f385b58). A correction to the settlement window, described in @sec-changes, was made after the first look at the results; the detectable effect was recomputed with it and did not change.
+Before the expiry days were examined, the smallest detectable effect was computed from the other days alone: add a constant to the $m$ of #int(D.n_expiry_assumed) randomly chosen days and find the smallest constant that both tests detect 80 percent of the time. It is #fmt(D.mde_g, d: 2) gaps (commit f385b58). The calculation treats expiry days as noisy as other days; they turned out to be noisier, so the realised test is less powerful than this figure suggests. A correction to the settlement window, described in @sec-changes, was made after the first look at the results; the detectable effect was recomputed with it and did not change.
 
 Three secondary tests were specified. Whether more concentrated open interest goes with a larger pull, regressing $m$ on concentration on expiry days. Whether the index ends within half a gap of $K^*$ more often on expiry days. And a difference in differences: did Fridays move toward $K^*$ more after Friday expiries began, relative to Mondays and Tuesdays? Its second _p_-value compares the estimate with the same estimate at weekly placebo reform dates from 2018 onward, each with a window as long as the real one and ending before the reform @bertrand2004.
 
@@ -145,7 +145,7 @@ Three secondary tests were specified. Whether more concentrated open interest go
 
 == Expiry days are not pulled toward the target
 
-Expiry days move #sg(M.effect) gaps toward $K^*$ relative to other days (95 percent interval #ci(M)#[;] #ps(M)), so the estimate points away from the target and is not significant. The interval's upper end, #sg(M.ci_high), is far below the detectable effect of #fmt(D.mde_g, d: 2) gaps: a pull of that size would have been found. The distribution of $m$ shows why (@fig-dist). Expiry days move more in the last half hour: #pct(near(r.distribution.expiry)) of them stay within a quarter gap of where they started, against #pct(near(r.distribution.other)) of other days, but they move away from $K^*$ about as often as toward it.
+Expiry days move #sg(M.effect) gaps toward $K^*$ relative to other days (95 percent interval #ci(M)#[;] #ps(M)), so the estimate points away from the target and is not significant. The interval's upper end, #sg(M.ci_high), already excludes a pull of #fmt(D.mde_g, d: 2) gaps, the detectable effect fixed in advance. The distribution of $m$ shows why (@fig-dist). Expiry days move more in the last half hour: #pct(near(r.distribution.expiry)) of them stay within a quarter gap of where they started, against #pct(near(r.distribution.other)) of other days, but they move away from $K^*$ about as often as toward it.
 
 #figure(
   image("fig2_distribution.svg", width: 100%),
@@ -158,7 +158,7 @@ Neither secondary test on expiry days finds anything. Concentration of open inte
 
 The main sample keeps only #nw(F.n_expiry) Friday expiry day after the reform. The reason is that $K^*$ has drifted away from the index. In recent years the largest open interest often sits at deep out-of-the-money puts written when the index was much lower; on the example day $K^*$ was #int(calc.round(E.i1300 - E.k_star)) points below the index (@fig-example). The main sample shrinks to #late.map(y => str(y.n_expiry) + " expiry days in " + str(y.year)).join(", "). The pre-specified difference in differences is reported in @tab-tests but carries no information.
 
-As a post hoc check, the same test on all days regardless of distance gives #sg(FA.effect) gaps (95 percent interval #ci(FA)#[;] #ps(FA)) from #FA.n_expiry post-reform Fridays: not significant, and the two _p_-values disagree (@fig-did). Thursdays, which did not change, give #sg(FA.thursday.effect) (#ps(FA.thursday)).
+As a post hoc check, the same test on all days regardless of distance gives #sg(FA.effect) gaps (95 percent interval #ci(FA)#[;] #ps(FA)) from #FA.n_expiry post-reform Fridays: not significant (@fig-did). Its placebo _p_-value is not informative: $m$ is several times noisier in 2025 and 2026 than in the placebo windows, which all end before the reform. Thursdays, whose nearest contract also changed with the reform (it became the next day's Friday contract), give #sg(FA.thursday.effect) (#ps(FA.thursday)).
 
 #figure(
   image("fig3_did.svg", width: 100%),
@@ -172,7 +172,7 @@ As a post hoc check, the same test on all days regardless of distance gives #sg(
 
 = Robustness
 
-Nine checks vary one choice of the main test (@tab-tests). Six leave the conclusion unchanged. The other three pass both tests, all in the direction of moving _away_: measuring the change in distance instead of $m$ (#sg(rsig.at(0).effect)), and using the strike with the largest put open interest (#sg(rsig.at(1).effect)) or the maximum-pain strike (#sg(rsig.at(2).effect)) as the target. With many checks, a few passes are expected by chance @harvey2016, so these are a reason to rule out a pull more firmly, not evidence of a push.
+Nine checks vary one choice of the main test (@tab-tests). Six leave the conclusion unchanged. The other three pass both tests with negative estimates: measuring the change in distance instead of $m$ (#sg(rsig.at(0).effect)), and using the strike with the largest put open interest (#sg(rsig.at(1).effect)) or the maximum-pain strike (#sg(rsig.at(2).effect)) as the target. They do not show the index being pushed away. The change in distance falls with volatility alone, and expiry afternoons are more volatile. The largest-put strike lies below the index on most days, so a negative estimate there mostly reflects upward drift on expiry afternoons. With many checks, a few passes are also expected by chance @harvey2016. What the checks do support is the absence of a pull.
 
 #let lbl = (
   main: "Expiry vs other days", friday_did: "Friday reform (Fri vs Mon–Tue)", dose: "Open-interest concentration (slope)",
@@ -216,6 +216,6 @@ Most expiry days are Wednesdays, so the main comparison also compares Wednesdays
 
 = Conclusion
 
-From #yr(r.meta.start) to #yr(r.meta.end), the TAIEX did not move toward the strike with the largest open interest during the settlement window of option expiry days, compared with other days, and a pull as small as #fmt(D.mde_g, d: 2) strike gaps would most likely have been detected. A half-hour averaging window appears to leave little room for pinning. Whether the new Friday expiries changed this could not be answered with the sample fixed in advance, and the post hoc answer is no clearer.
+From #yr(r.meta.start) to #yr(r.meta.end), the TAIEX did not move toward the strike with the largest open interest during the settlement window of option expiry days, compared with other days, and the confidence interval excludes a pull as small as #fmt(D.mde_g, d: 2) strike gaps. A half-hour averaging window appears to leave little room for pinning. Whether the new Friday expiries changed this could not be answered with the sample fixed in advance, and the post hoc answer is no clearer.
 
 #bibliography("refs.bib", title: "References", style: "chicago-author-date")

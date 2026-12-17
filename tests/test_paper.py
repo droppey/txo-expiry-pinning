@@ -60,3 +60,11 @@ def test_headline_verdicts_match_results():
     t = {x["label"]: x for x in _results()["tests"]}
     assert _query("headline")[0]["value"] == {"main_sig": t["main"]["significant"]}
     assert t["main"]["significant"] is False   # the site's wording: 沒有偵測到
+
+
+def test_review_caveats_in_paper():
+    text = MAIN.read_text(encoding="utf-8")
+    assert "which did not change" not in text and "does not reward a day that overshoots" not in text
+    assert "would have been found" not in text and "would most likely have been detected" not in text
+    assert "not informative" in text and "as noisy as" in text and "drift" in text and "understates" in text
+    assert "moving slightly _away_" not in text

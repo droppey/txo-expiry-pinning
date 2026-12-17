@@ -309,7 +309,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     <figure class="exhibit">
       <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 1</span>結算日比平常日多往目標靠多少</span><span class="unit">單位見註</span></figcaption>
       <div class="table-scroll" id="ttests"></div>
-      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。例外：「收在目標半個間距內」是比例差，單位是百分點；「集中度」是未平倉集中度每多 10 個百分點，拉近幅度多多少。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
+      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。例外：「收在目標半個間距內」是比例差，單位是百分點；「集中度」是未平倉集中度每多 10 個百分點，拉近幅度多多少。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次，結算日波動比較大時這個 p 值會偏小，所以要兩個都過才算；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
     </figure>
   </section>
 
@@ -567,7 +567,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   $("q-n").textContent = num(main.n_expiry, 0) + " 個結算日、" + num(main.n_other, 0) + " 個平常日";
   $("q-all").textContent = num(M.n_expiry, 0) + " 個結算日、" + num(M.n_other, 0) + " 個平常日";
   $("answer").textContent = "結算日比平常日平均多往目標靠 " + gap(main.effect) + " 個履約價間距，負號表示略微遠離；95% 信賴區間 " + ci(main) +
-    "，不顯著（" + both(main) + "）。事先算好的能測到的最小效果是 " + num(mde, 2) + " 個間距，大約 " + num(mde * 50, 0) + " 點；信賴區間的上限比它小得多，所以就算有拉近，也小到這份資料測不出來。";
+    "，不顯著（" + both(main) + "）。信賴區間的上限只有 " + gap(main.ci_high) + "，已經排除 " + num(mde, 2) + " 個間距（大約 " + num(mde * 50, 0) + " 點）以上的拉近；這個大小是看結果之前算好的能測到的最小效果。";
 
   var NAME = {
     main: ["結算日比平常日", "多數結算日是星期三"],
@@ -627,8 +627,8 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   $("s2").textContent = "移動不到 ±0.25 個間距的，結算日佔 " + pct(near(Dd.expiry)) + "，平常日佔 " + pct(near(Dd.other)) +
     "。結算日的最後半小時動得比較多，但往目標和遠離的都有，沒有整個往右偏。平均差 " + gap(main.effect) + " 個間距（" + both(main) + "），不顯著。";
   var neg = S.tests.filter(function (t) { return t.role === "robust" && t.significant; });
-  $("s-robust").textContent = "九種換個做法的穩健性檢定裡，有 " + neg.length + " 種通過了兩種檢定，而且方向都是負的，也就是結算日更遠離目標：" +
-    neg.map(function (t) { return NAME[t.label][0] + "（" + gap(t.effect) + "）"; }).join("、") + "。其他的都不顯著。所以最多只能說，結算日可能略微遠離，看不到被拉近。";
+  $("s-robust").textContent = "九種換個做法的穩健性檢定裡，有 " + neg.length + " 種通過了兩種檢定，數字都是負的：" +
+    neg.map(function (t) { return NAME[t.label][0] + "（" + gap(t.effect) + "）"; }).join("、") + "。但這不代表結算日被推離目標：「距離縮短多少」光是波動大就會變小，而結算日最後半小時的波動比較大；賣權未平倉最多的履約價多半在指數下方，負值主要反映結算日下午指數比較常往上走。其他的都不顯著。這些檢定能支持的是：看不到被拉近。";
 
   // ---------- figure 3 ----------
   var V = S.did_series, mi = V.month.map(function (_, i) { return i; }), reformAt = V.month.indexOf(M.reform.slice(0, 7));
@@ -650,7 +650,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   var F = T.friday_did, FA = T.friday_did_all_days;
   $("s-friday").textContent = "可是事先定的主要樣本（13:00 離目標 2 個間距以內）裡，改制後的星期五只有 " + F.n_expiry + " 天，這個檢定答不了。表 1 照實列出它的數字，但沒有意義。看到這個問題後，我改用全部日子再算一次，標成事後探索。";
   $("s3").textContent = "用全部日子，改制後星期五比星期一、二多往目標靠 " + gap(FA.effect) + " 個間距，區間 " + ci(FA) + "（" + both(FA) +
-    "），沒有同時通過兩種檢定。改制後只有 " + FA.n_expiry + " 個星期五，每個月的平均跳動很大。";
+    "），沒有同時通過兩種檢定。第二個 p 值沒有參考價值：假改制日都在改制之前，那時每天的移動幅度比 2025、2026 年小很多。改制後只有 " + FA.n_expiry + " 個星期五，每個月的平均跳動很大。";
 
   // ---------- figure 4 ----------
   var Y4 = S.by_year.map(function (r) {
@@ -678,12 +678,12 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     S.tests.filter(function (t) { return t.role === g[0]; }).forEach(function (t) {
       var did = /friday_did/.test(t.label);
       rows.push(cells(NAME[t.label][0], NAME[t.label][1], t, did ? "星期五 " + t.n_expiry + " 天" : t.n_other == null ? t.n_expiry + " 個結算日" : num(t.n_expiry, 0) + "／" + num(t.n_other, 0)));
-      if (did) rows.push(cells("　同樣做法換成星期四", "星期四沒有改制，當參考", t.thursday, "星期四 " + t.thursday.n_expiry + " 天"));
+      if (did) rows.push(cells("　同樣做法換成星期四", "最近到期契約也跟著改了，單獨列出", t.thursday, "星期四 " + t.thursday.n_expiry + " 天"));
     });
   });
   table($("ttests"), ["檢定", "效果", "t／z 檢定 p", "第二個 p", "天數（結算日／平常日；改制檢定是改制後）", "結論"], rows);
   $("mde-text").textContent = "只用平常日模擬：在 " + num(S.mde.n_expiry_assumed, 0) + " 個假的結算日裡加進一個固定的拉近幅度，看要多大才有八成機會讓兩種檢定都通過。答案是 " +
-    num(mde, 2) + " 個間距。這是在看結算日的結果之前就算好、先存進 git 的。";
+    num(mde, 2) + " 個間距。這是在看結算日的結果之前就算好、先存進 git 的。它假設結算日和平常日一樣吵，實際上結算日的波動比較大，所以檢定沒有原本估的那麼靈敏；不過信賴區間已經直接排除了這個大小的拉近。";
   $("li-check").textContent = "對帳：自己照規則算的結算價，跟期交所公布的最後結算價比，" + num(M.n_expiry, 0) + " 個結算日全部差在 1 點以內。";
 
   function draw() { fig1(); fig2(); fig3(); fig4(); }
