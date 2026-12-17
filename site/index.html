@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台指選擇權結算日，指數會被釘在未平倉最多的履約價嗎？</title>
+<meta name="description" content="用 2012–2026 年的盤中指數和選擇權未平倉檢驗：台指選擇權結算時，加權指數有沒有被拉向未平倉最多的履約價。">
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --paper: #ffffff;
+  --ink: #16191d;
+  --ink-2: #4f5762;
+  --ink-3: #69717d;
+  --rule: #d5dae0;
+  --grid: #e9ecf0;
+  --axis: #b4bcc6;
+  --band: #edf1f5;
+  --band-2: #f5f7f9;
+  --a: #257de0;
+  --b: #f47230;
+  --focus: #1a56b8;
+  --mark: #fff0b3;
+  --shadow: 0 6px 18px rgba(22, 25, 29, 0.12);
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", sans-serif;
+  --mono: ui-monospace, "SF Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #121519;
+    --ink: #e6e9ed;
+    --ink-2: #adb5bf;
+    --ink-3: #8d96a2;
+    --rule: #2c333c;
+    --grid: #20262e;
+    --axis: #4b545f;
+    --band: #1a2027;
+    --band-2: #161a20;
+    --a: #338ced;
+    --b: #e76624;
+    --focus: #8ab4ff;
+    --mark: #4a3f12;
+    --shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.75 var(--sans);
+  font-kerning: normal;
+}
+::selection { background: var(--mark); color: var(--ink); }
+a { color: inherit; text-decoration-color: var(--axis); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
+a:hover { text-decoration-color: currentColor; }
+a:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+[id] { scroll-margin-top: 1.25rem; }
+code { font-family: var(--mono); font-size: 0.875em; background: var(--band); padding: 0.1em 0.35em; border-radius: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+.wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
+p, li, dd { text-wrap: pretty; }
+.dek, h2, h3 { text-wrap: balance; }
+.nw { white-space: nowrap; }
+/* Short display lines break between phrases; the long headline does so only on a wide measure */
+.dek, h2, h3, .exhibit-title, .query dd, table.stat th { word-break: keep-all; overflow-wrap: break-word; }
+table.stat thead .sub { word-break: normal; }
+@media (min-width: 561px) {
+  .headline { word-break: keep-all; overflow-wrap: break-word; }
+}
+p { margin: 0 0 1em; }
+
+/* Masthead: the double rule of a statistics release */
+.masthead { margin-top: 2rem; border-top: 4px solid var(--ink); }
+.masthead::before { content: ""; display: block; margin-top: 3px; border-top: 1px solid var(--ink); }
+.headline { font-family: "Noto Serif TC", "Songti TC", PMingLiU, serif; font-size: 1.875rem; line-height: 1.4; font-weight: 700; letter-spacing: 0.01em; margin: 1.5rem 0 0; text-wrap: balance; }
+.headline:empty { display: none; }
+.dek { font-size: 1.125rem; line-height: 1.6; color: var(--ink-2); margin: 1rem 0 1.5rem; }
+.query { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.query > div { padding: 0.55rem 0.75rem 0.6rem 0; }
+.query > div + div { border-left: 1px solid var(--rule); padding-left: 0.75rem; }
+.query > div:nth-child(4) { border-left: 0; padding-left: 0; }
+.query > div:nth-child(n+4) { border-top: 1px solid var(--rule); }
+.query dt { font-size: 0.8125rem; color: var(--ink-3); line-height: 1.5; }
+.query dd { margin: 0; font-size: 0.9375rem; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.toc { display: flex; flex-wrap: wrap; gap: 0.15rem 1.1rem; margin: 0.9rem 0 0; padding: 0; list-style: none; font-size: 0.9375rem; }
+
+h2 { font-size: 1.5rem; line-height: 1.45; margin: 4rem 0 0.75rem; letter-spacing: 0.01em; }
+h3 { font-size: 1.125rem; line-height: 1.5; margin: 2.5rem 0 0.5rem; }
+.lead { color: var(--ink-2); }
+
+/* Exhibits: numbered figures and tables, unit at right, source underneath */
+.exhibit { margin: 2.25rem 0 0; }
+.exhibit-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; border-top: 2px solid var(--ink); padding-top: 0.5rem; margin: 0; }
+.exhibit-title { font-weight: 700; line-height: 1.5; }
+.exhibit-no { margin-right: 0.6em; }
+.unit { font-size: 0.8125rem; color: var(--ink-3); white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.1rem 1.25rem; margin: 0.35rem 0 0.25rem; padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-2); }
+.key { display: inline-block; width: 1rem; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 0.45em; position: relative; top: -1px; }
+.k-a { background: var(--a); }
+.k-b { background: var(--b); }
+.k-market { background: var(--ink); }
+.source { font-size: 0.8125rem; line-height: 1.6; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 0.45rem; margin: 0.4rem 0 0.9rem; }
+.summary { margin: 0 0 0.75rem; }
+.tableview { margin: 0 0 0.5rem; }
+.tableview > summary { cursor: pointer; font-size: 0.875rem; color: var(--ink-2); width: fit-content; }
+.tableview > summary:hover { color: var(--ink); }
+.tableview[open] > summary { margin-bottom: 0.5rem; }
+
+/* Charts */
+.chart { position: relative; }
+.chart svg { display: block; overflow: visible; }
+.chart svg:focus { outline: none; }
+.chart svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
+.hit { fill: transparent; }
+.grid { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+.baseline { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.day0 { stroke: var(--ink-3); stroke-width: 1; shape-rendering: crispEdges; }
+.tick { fill: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.day0-label { fill: var(--ink-2); font-size: 12px; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.s-a { stroke: var(--a); }
+.s-b { stroke: var(--b); }
+.s-market { stroke: var(--ink); }
+.dot { stroke: var(--paper); stroke-width: 2; }
+.d-a { fill: var(--a); }
+.d-b { fill: var(--b); }
+.d-market { fill: var(--ink); }
+.end-name { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
+.end-val { fill: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.cross { pointer-events: none; }
+.cross line { stroke: var(--ink-3); stroke-width: 1; shape-rendering: crispEdges; }
+.tip { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; min-width: 8.5rem; padding: 0.45rem 0.65rem 0.5rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; box-shadow: var(--shadow); font-size: 0.8125rem; line-height: 1.5; }
+.tip-title { color: var(--ink-3); margin-bottom: 0.1rem; }
+.tip-row { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
+.tip-row b { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3.8em; text-align: right; }
+.tip-row span { color: var(--ink-2); }
+.tip-row .key { margin: 0; }
+
+/* Statistical tables: thick top and bottom rules, thin header rule, pale bands */
+.table-scroll { overflow-x: auto; scrollbar-color: var(--axis) transparent; scrollbar-width: thin; }
+table.stat { width: 100%; border-collapse: collapse; font-size: 0.875rem; line-height: 1.45; font-variant-numeric: tabular-nums; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); margin: 0.5rem 0 0; }
+.exhibit table.stat { margin-top: 0.35rem; }
+table.stat th, table.stat td { padding: 0.45rem 0.6rem; text-align: right; vertical-align: top; }
+table.stat th:first-child, table.stat td:first-child { text-align: left; }
+table.stat thead th { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); vertical-align: bottom; border-bottom: 1px solid var(--ink); background: var(--band); }
+table.stat thead .sub { display: block; font-weight: 400; color: var(--ink-3); font-size: 0.75rem; }
+table.stat tbody th { font-weight: 400; white-space: nowrap; }
+table.stat tr.group th { background: var(--band-2); font-weight: 700; color: var(--ink); }
+table.stat tbody tr + tr:not(.group) > * { border-top: 1px solid var(--grid); }
+table.stat .v { display: block; white-space: nowrap; }
+table.stat .p { display: block; font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
+table.stat .sig { color: var(--ink); font-weight: 700; }
+table.stat td:target { background: var(--mark); box-shadow: inset 0 0 0 2px var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  table.stat td:target { animation: mark-fade 2.6s ease-out 0.9s forwards; }
+  @keyframes mark-fade { to { background-color: transparent; } }
+}
+
+/* Reading column for methods */
+.terms { margin: 0.5rem 0 1rem; }
+.terms dt { font-weight: 700; margin-top: 0.9rem; }
+.terms dd { margin: 0.1rem 0 0; }
+.prose ul { margin: 0.25rem 0 1rem; padding-left: 1.25rem; }
+.prose li { margin: 0.4rem 0; }
+.prose li::marker { color: var(--ink-3); }
+.note { font-size: 0.875rem; color: var(--ink-2); }
+.error { border: 1px solid var(--ink); padding: 0.75rem 1rem; border-radius: 6px; }
+
+footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75rem; font-size: 0.875rem; color: var(--ink-2); }
+
+@media (max-width: 560px) {
+  .wrap { padding: 0 1rem 3rem; }
+  .masthead { margin-top: 1.25rem; }
+  .headline { font-size: 1.75rem; }
+  .dek { font-size: 1.0625rem; }
+  .query { grid-template-columns: 1fr 1fr; }
+  .query > div:nth-child(n) { border-left: 0; padding-left: 0; border-top: 0; }
+  .query > div:nth-child(even) { border-left: 1px solid var(--rule); padding-left: 0.75rem; }
+  .query > div:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  h2 { font-size: 1.375rem; margin-top: 3rem; }
+  table.stat { font-size: 0.8125rem; }
+  table.stat th, table.stat td { padding: 0.4rem 0.3rem; }
+  table.stat thead th { font-size: 0.75rem; }
+  table.stat thead .sub { font-size: 0.6875rem; }
+  table.stat tbody th { white-space: normal; }
+}
+@media (forced-colors: active) {
+  .line, .s-a, .s-b, .s-market { stroke: CanvasText; }
+  .s-b { stroke-dasharray: 6 4; }
+  .key { forced-color-adjust: none; }
+}
+.thin { stroke-width: 1.5; }
+.pick { margin: 0.5rem 0 0.25rem; font-size: 0.875rem; color: var(--ink-2); }
+.pick select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--axis); border-radius: 6px; padding: 0.3rem 0.5rem; margin-left: 0.35rem; min-height: 2.25rem; }
+.pick select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tip[hidden] { display: none; }
+.band { fill: var(--band); }
+.band-label { fill: var(--ink-3); font-size: 12px; }
+.ref { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 3; shape-rendering: crispEdges; }
+.ref-label { fill: var(--ink-2); font-size: 12px; }
+.bar { fill: var(--a); }
+.bar.faint { fill: var(--a); fill-opacity: 0.4; }
+.k-faint { background: var(--a); opacity: 0.4; height: 0.6rem; width: 0.6rem; border-radius: 2px; top: 0; }
+.k-solid { background: var(--a); height: 0.6rem; width: 0.6rem; border-radius: 2px; top: 0; }
+@media (forced-colors: active) { .bar, .bar.faint { fill: CanvasText; } }
+.answer { margin-top: 1.75rem; }
+.exhibit-no { white-space: nowrap; }
+@media (max-width: 560px) { .exhibit-head { flex-wrap: wrap; row-gap: 0; } }
+#ttests td:last-child { white-space: nowrap; }
+@media (max-width: 560px) {
+  #ttests th:nth-child(5), #ttests td:nth-child(5) { display: none; }
+  #ttests td .p { font-size: 0.6875rem; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="masthead">
+  <h1 class="headline">2012–2026 年，沒有偵測到台指選擇權結算時，加權指數被拉向未平倉最多的履約價。</h1>
+  <p class="dek">交易員常說，結算日的指數會被「釘」在未平倉最多的履約價附近。台指選擇權的結算價是 13:00 到 13:30 的平均。這頁比較結算日和平常日：最後這半小時，指數往那個履約價移動了多少。</p>
+  <dl class="query">
+    <div><dt>選擇權</dt><dd>台指選擇權，週選和月選</dd></div>
+    <div><dt>目標履約價</dt><dd>前一天未平倉最多的那個</dd></div>
+    <div><dt>量法</dt><dd>13:00 指數到結算價，往目標走了多少</dd></div>
+    <div><dt>主要樣本</dt><dd id="q-n"></dd></div>
+    <div><dt>全部日子</dt><dd id="q-all"></dd></div>
+    <div><dt>期間</dt><dd><span class="nw">2012-11-22</span> 到 <span class="nw">2026-11-30</span></dd></div>
+  </dl>
+  <nav aria-label="目錄">
+    <ul class="toc">
+      <li><a href="#fig1">圖 1 怎麼量</a></li>
+      <li><a href="#fig2">圖 2 結算日和平常日</a></li>
+      <li><a href="#fig3">圖 3 星期五改制</a></li>
+      <li><a href="#fig4">圖 4 逐年</a></li>
+      <li><a href="#table1">表 1 所有檢定</a></li>
+      <li><a href="#method">方法、資料與限制</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main>
+  <noscript><p class="error">這頁的圖和表需要 JavaScript 才會出現。</p></noscript>
+  <p class="error" id="load-error" hidden>讀不到資料檔 <code>data.js</code>。請在專案資料夾執行 <code>uv run python run.py</code> 產生它，再重新整理這頁。</p>
+
+  <p id="answer" class="answer"></p>
+
+  <section aria-labelledby="h1">
+    <h2 id="h1">怎麼量：拿一個結算日當例子</h2>
+    <p class="lead">期交所把 13:00:00 到 13:25:00 的每一筆指數，加上 13:30 的收盤，取簡單平均，當作結算價。13:25 以後是收盤集合競價，指數停住不動。如果有人想把結算價推向某個履約價，就得在這半小時裡推。</p>
+    <figure class="exhibit" id="fig1">
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">圖 1</span><span id="fig1-title">一個結算日 12:55 到 13:30 的加權指數</span></span><span class="unit">單位：點</span></figcaption>
+      <div class="chart" id="c1"></div>
+      <p class="source">資料來源：臺灣證券交易所每 5 秒指數、臺灣期貨交易所最後結算價；作者計算。日期在看任何結果之前就選定：2026 年 11 月的月選結算日。灰底是算平均的時段。</p>
+      <p class="summary" id="s1"></p>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h2">
+    <h2 id="h2">結算日沒有比平常日更靠近</h2>
+    <p class="lead">把每一天「13:00 到結算價往目標走了多少」畫成分布。如果指數會被釘住，結算日的分布應該整個往右偏。</p>
+    <figure class="exhibit" id="fig2">
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">圖 2</span>往目標履約價移動的幅度，結算日和平常日</span><span class="unit">單位：% 的日子</span></figcaption>
+      <ul class="legend"><li><span class="key k-a"></span>結算日</li><li><span class="key k-b"></span>平常日</li></ul>
+      <div class="chart" id="c2"></div>
+      <p class="source">資料來源同圖 1，另加期交所選擇權每日未平倉。主要樣本：13:00 時指數離目標 2 個履約價間距以內。橫軸以履約價間距為單位，正的是往目標靠、負的是遠離；每 0.25 個間距一格，超過 ±3 的幾天沒畫。平常日用同樣的方法算一個「如果今天結算」的價格。</p>
+      <p class="summary" id="s2"></p>
+      <details class="tableview"><summary>看圖 2 的數字</summary><div class="table-scroll" id="t2"></div></details>
+    </figure>
+    <p id="s-robust"></p>
+  </section>
+
+  <section aria-labelledby="h3">
+    <h2 id="h3">星期五改制：事先定的樣本答不了</h2>
+    <p class="lead">2025 年 6 月 27 日起，期交所多了星期五到期的週選，第一個在 7 月 11 日結算。原本的想法是：星期五從平常日變成結算日，如果真的有人在拉，星期五的拉近幅度應該跟著變大。</p>
+    <p id="s-friday"></p>
+    <figure class="exhibit" id="fig3">
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">圖 3</span>每月平均往目標移動的幅度（事後探索，全部日子）</span><span class="unit">單位：履約價間距</span></figcaption>
+      <ul class="legend"><li><span class="key k-a"></span>星期五</li><li><span class="key k-b"></span>星期一、二</li></ul>
+      <div class="chart" id="c3"></div>
+      <p class="source">資料來源同圖 2。不限 13:00 的距離。虛線是第一個星期五結算日。這張圖和它的檢定是看到結果後才加的，不是事先定的檢定。</p>
+      <p class="summary" id="s3"></p>
+      <details class="tableview"><summary>看圖 3 的數字</summary><div class="table-scroll" id="t3"></div></details>
+    </figure>
+  </section>
+
+  <section aria-labelledby="h4">
+    <h2 id="h4">逐年看</h2>
+    <figure class="exhibit" id="fig4">
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">圖 4</span>每年結算日減平常日的平均差</span><span class="unit">單位：履約價間距</span></figcaption>
+      <ul class="legend"><li><span class="key k-solid"></span>結算日 20 天以上</li><li><span class="key k-faint"></span>不到 20 天，數字不穩</li></ul>
+      <div class="chart" id="c4"></div>
+      <p class="source">資料來源同圖 2，主要樣本。正的表示結算日比平常日更往目標靠。逐年的樣本少，只列平均，不做檢定。</p>
+      <p class="summary" id="s4"></p>
+      <details class="tableview"><summary>看圖 4 的數字</summary><div class="table-scroll" id="t4"></div></details>
+    </figure>
+    <p id="s-shrink"></p>
+  </section>
+
+  <section aria-labelledby="table1">
+    <h2 id="table1">所有檢定，包括不顯著的</h2>
+    <p>檢定和規則在看到結果之前就寫定了。兩種檢定的 p 值都小於 0.05，才算顯著。</p>
+    <figure class="exhibit">
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 1</span>結算日比平常日多往目標靠多少</span><span class="unit">單位見註</span></figcaption>
+      <div class="table-scroll" id="ttests"></div>
+      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。例外：「收在目標半個間距內」是比例差，單位是百分點；「集中度」是未平倉集中度每多 10 個百分點，拉近幅度多多少。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
+    </figure>
+  </section>
+
+  <section aria-labelledby="method" class="prose">
+    <h2 id="method">方法、資料與限制</h2>
+
+    <h3>名詞</h3>
+    <dl class="terms">
+      <dt>目標履約價</dt>
+      <dd>前一個交易日，當天到期的契約裡，買權加賣權未平倉最多的履約價。同一天有兩個契約到期時合在一起算。平常日用最近要到期的契約。</dd>
+      <dt>履約價間距</dt>
+      <dd>目標附近相鄰履約價的差，多半是 50 點，2026 年多半是 100 點。用間距當單位，不同年份、不同指數水準才能比。</dd>
+      <dt>往目標移動的幅度</dt>
+      <dd>結算價減 13:00 的指數，往目標的方向算正，再除以間距。指數本來就在目標旁邊的日子，往哪邊動都不算靠近，所以主要檢定排除 13:00 已經離目標不到 0.05 個間距的日子。</dd>
+      <dt>主要樣本</dt>
+      <dd>13:00 時指數離目標 2 個間距以內。太遠的話，半小時內本來就不可能拉到。</dd>
+    </dl>
+
+    <h3>怎麼判斷是不是運氣</h3>
+    <dl class="terms">
+      <dt>Welch t 檢定</dt>
+      <dd>比較結算日和平常日的平均。p 值的意思是：如果其實沒有差別，單靠運氣得到這麼極端的結果，機率有多大。</dd>
+      <dt>同一年內重排</dt>
+      <dd>在每一年裡把「結算日」的標籤隨機重新分配 10,000 次，看有多常得到一樣極端的差距。這樣不會被「某幾年市場特別亂」影響。</dd>
+      <dt>能測到多小的效果</dt>
+      <dd id="mde-text"></dd>
+    </dl>
+
+    <h3>看到結果之前改過的地方</h3>
+    <ul>
+      <li>改制日：原本寫 2025-06-27，那是星期五週選的上市日。對帳時發現那天和下一個星期五都沒有契約到期，第一個星期五結算日是 2025-07-11，所以改用這天。</li>
+      <li>結算日的檢查：原本要求改制後每週剛好兩個結算日。國慶、勞動節、端午這類星期五放假的週，結算會順延到下週一，那週就有三個。改成照「遇休市順延到下一個交易日」的規則逐日比對，結果完全吻合。</li>
+    </ul>
+
+    <h3>資料</h3>
+    <ul>
+      <li>選擇權每日未平倉：<a href="https://www.taifex.com.tw/cht/3/optDataDown" rel="noopener">臺灣期貨交易所</a>，只用一般交易時段。</li>
+      <li>最後結算價：<a href="https://www.taifex.com.tw/cht/5/optIndxFSP" rel="noopener">臺灣期貨交易所</a>。</li>
+      <li>盤中指數：<a href="https://www.twse.com.tw/zh/trading/historical/mi-5mins-index.html" rel="noopener">臺灣證券交易所每 5 秒指數統計</a>，2014 年 2 月以前每 15 秒一筆，2014 年底以前每 10 秒一筆。</li>
+      <li id="li-check"></li>
+    </ul>
+
+    <h3>限制</h3>
+    <ul>
+      <li><b>結算日多數是星期三。</b>主要檢定比的是結算日和平常日，星期三本身如果有什麼特性，會混在結果裡。只用星期二、四當對照，結果差不多（表 1）。</li>
+      <li><b>目標履約價越來越遠。</b>近幾年未平倉最多的，常是很久以前指數還低時留下的深價外賣權，例如圖 1。所以 13:00 離目標 2 個間距以內的日子越來越少，2024 年以後每年不到 15 天，星期五改制那題才會答不了。</li>
+      <li><b>只看收盤前半小時。</b>如果有人在更早的時候就把指數推向某個價位，這裡量不到。</li>
+      <li><b>就算有差別，也看不出是誰造成的。</b>造市商避險、有人刻意拉抬，或只是結算日的成交比較多，都可能讓結果不同。</li>
+      <li><b>不含夜盤。</b>未平倉只用一般交易時段的數字。</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p><a href="txo-expiry-pinning.pdf">Working paper（英文，PDF）</a>：方法、文獻和每一項檢定的完整結果。</p>
+  <p>這是研究練習，不是投資建議。</p>
+  <p>資料截至 2026-11-30。這頁不需要連網：所有數字都在 <code>data.js</code>，由 <code>uv run python run.py</code> 從原始資料重新算出。</p>
+  <p>作者：droppey。程式碼、資料處理和測試都在 <a href="https://github.com/droppey/txo-expiry-pinning">GitHub</a>。</p>
+</footer>
+
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  "use strict";
+  var S = window.DATA;
+  if (!S) { document.getElementById("load-error").hidden = false; return; }
+  var NS = "http://www.w3.org/2000/svg", MINUS = "−";
+  var $ = function (id) { return document.getElementById(id); };
+  var T = {};
+  S.tests.forEach(function (t) { T[t.label] = t; });
+
+  // ---------- formatting ----------
+  function num(x, dec, plus) {
+    var s = Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    if (!/[1-9]/.test(s)) return s;
+    return (x < 0 ? MINUS : plus ? "+" : "") + s;
+  }
+  function gap(x) { return num(x, 3, true); }
+  function pval(p) { return p == null ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
+  function both(t) { return "p = " + pval(t.p1) + " 和 " + pval(t.p2); }
+  function ci(t, f) { f = f || gap; return f(t.ci_low) + " 到 " + f(t.ci_high); }
+
+  // ---------- DOM ----------
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function sv(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function stext(parent, x, y, text, cls, anchor) {
+    sv("text", { x: x, y: y, "class": cls, "text-anchor": anchor || "start" }, parent).textContent = text;
+  }
+  function table(host, head, rows) {
+    var t = h("table", "stat"), tr = h("tr"), thead = h("thead"), body = h("tbody");
+    head.forEach(function (c) { var th = h("th", null, c); th.scope = "col"; tr.appendChild(th); });
+    thead.appendChild(tr); t.appendChild(thead);
+    rows.forEach(function (r) {
+      var row = h("tr", r.group ? "group" : null);
+      (r.group ? [r.group] : r.cells).forEach(function (c, i) {
+        var e = h(i ? "td" : "th", r.bold && i ? "sig" : null);
+        if (!i) e.scope = r.group ? "colgroup" : "row";
+        if (r.group) e.colSpan = head.length;
+        if (Array.isArray(c)) { e.appendChild(h("span", "v", c[0])); e.appendChild(h("span", "p", c[1])); }
+        else e.textContent = c;
+        row.appendChild(e);
+      });
+      body.appendChild(row);
+    });
+    t.appendChild(body); host.textContent = ""; host.appendChild(t);
+  }
+  function ticks(lo, hi, count) {
+    var raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+    var step = (f > 5 ? 10 : f > 2 ? 5 : f > 1 ? 2 : 1) * mag, out = [];
+    for (var k = Math.floor(lo / step + 1e-9); k <= Math.ceil(hi / step - 1e-9); k++) out.push(k * step);
+    return out;
+  }
+  function tooltip(host) {
+    var tip = h("div", "tip"); tip.hidden = true; host.appendChild(tip);
+    return {
+      hide: function () { tip.hidden = true; },
+      show: function (x, y, title, rows) {
+        tip.textContent = ""; tip.appendChild(h("div", "tip-title", title));
+        rows.forEach(function (r) {
+          var d = h("div", "tip-row");
+          if (r.key) d.appendChild(h("span", "key " + r.key));
+          d.appendChild(h("b", null, r.value)); d.appendChild(h("span", null, r.name)); tip.appendChild(d);
+        });
+        tip.hidden = false;
+        var w = tip.offsetWidth, left = x + 14;
+        if (left + w > host.clientWidth) left = x - w - 14;
+        tip.style.transform = "translate(" + Math.max(0, Math.min(left, host.clientWidth - w)) + "px," + y + "px)";
+      }
+    };
+  }
+
+  // ---------- line chart on a shared x array; null values leave gaps ----------
+  function lines(host, cfg) {
+    host.textContent = "";
+    var W = Math.max(280, host.clientWidth), wide = W >= 520, n = cfg.x.length, H = cfg.height || 260;
+    var m = { l: cfg.left || 48, r: 12, t: 22, b: 30 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    var x0 = cfg.x[0], x1 = cfg.x[n - 1];
+    function X(v) { return m.l + (v - x0) / (x1 - x0) * pw; }
+    var all = [];
+    cfg.series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v); }); });
+    (cfg.refs || []).forEach(function (r) { all.push(r.v); });
+    if (cfg.zero) all.push(0);
+    var ts = ticks(Math.min.apply(null, all), Math.max.apply(null, all), 4), lo = ts[0], hi = ts[ts.length - 1];
+    function Y(v) { return m.t + (hi - v) / (hi - lo) * ph; }
+    var svg = sv("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", tabindex: "0", "aria-label": cfg.label }, host);
+    sv("rect", { x: 0, y: 0, width: W, height: H, "class": "hit" }, svg);
+    if (cfg.band) {
+      sv("rect", { x: X(cfg.band.from), y: m.t, width: X(cfg.band.to) - X(cfg.band.from), height: ph, "class": "band" }, svg);
+      stext(svg, X(cfg.band.from) + 6, m.t - 8, cfg.band.label, "band-label");
+    }
+    ts.forEach(function (t) {
+      sv("line", { x1: m.l, x2: m.l + pw, y1: Y(t), y2: Y(t), "class": cfg.zero && Math.abs(t) < 1e-12 ? "day0" : "grid" }, svg);
+      stext(svg, m.l - 8, Y(t) + 4, cfg.yTick(t), "tick", "end");
+    });
+    var shown = cfg.xTicks.filter(function (t, i) { return wide || !t.minor; });
+    shown.forEach(function (t) { stext(svg, X(t.v), H - 8, t.label, "tick", "middle"); });
+    (cfg.refs || []).forEach(function (r) {
+      sv("line", { x1: m.l, x2: m.l + pw, y1: Y(r.v), y2: Y(r.v), "class": "ref" }, svg);
+      stext(svg, m.l + pw, Y(r.v) - 6, r.label, "ref-label", "end");
+    });
+    if (cfg.vline) {
+      sv("line", { x1: X(cfg.vline.v), x2: X(cfg.vline.v), y1: m.t, y2: m.t + ph, "class": "ref" }, svg);
+      stext(svg, X(cfg.vline.v) - 6, m.t - 8, cfg.vline.label, "ref-label", "end");
+    }
+    cfg.series.forEach(function (s) {
+      var d = "", pen = false;
+      s.values.forEach(function (v, i) {
+        if (v == null) { pen = false; return; }
+        d += (pen ? "L" : "M") + X(cfg.x[i]).toFixed(1) + "," + Y(v).toFixed(1); pen = true;
+      });
+      sv("path", { d: d, "class": "line " + s.cls }, svg);
+    });
+    (cfg.points || []).forEach(function (p) { sv("circle", { cx: X(p.x), cy: Y(p.y), r: 5, "class": "dot " + p.dot }, svg); });
+    var cross = sv("g", { "class": "cross", visibility: "hidden" }, svg);
+    var rule = sv("line", { y1: m.t, y2: m.t + ph }, cross);
+    var pts = cfg.series.map(function (s) { return sv("circle", { r: 4.5, "class": "dot " + s.dot }, cross); });
+    var tip = tooltip(host), at = n - 1;
+    function show(i) {
+      at = Math.max(0, Math.min(n - 1, i));
+      rule.setAttribute("x1", X(cfg.x[at])); rule.setAttribute("x2", X(cfg.x[at]));
+      cfg.series.forEach(function (s, k) {
+        var v = s.values[at];
+        pts[k].setAttribute("visibility", v == null ? "hidden" : "inherit");
+        if (v != null) { pts[k].setAttribute("cx", X(cfg.x[at])); pts[k].setAttribute("cy", Y(v)); }
+      });
+      cross.setAttribute("visibility", "visible");
+      tip.show(X(cfg.x[at]), m.t, cfg.title(at), cfg.series.map(function (s) {
+        return { key: s.key, value: s.values[at] == null ? "—" : s.fmt(s.values[at]), name: s.name };
+      }));
+    }
+    function hide() { cross.setAttribute("visibility", "hidden"); tip.hide(); }
+    function move(e) {
+      var v = x0 + (e.clientX - svg.getBoundingClientRect().left - m.l) / pw * (x1 - x0), best = 0;
+      cfg.x.forEach(function (x, i) { if (Math.abs(x - v) < Math.abs(cfg.x[best] - v)) best = i; });
+      show(best);
+    }
+    svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move);
+    svg.addEventListener("pointerleave", hide); svg.addEventListener("blur", hide);
+    svg.addEventListener("focus", function () { if (svg.matches(":focus-visible")) show(at); });
+    svg.addEventListener("keydown", function (e) {
+      var step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -12, PageDown: 12 }[e.key];
+      if (e.key === "Escape") return hide();
+      if (!step) return;
+      e.preventDefault(); show(at + step);
+    });
+  }
+
+  // ---------- columns from zero, rounded at the data end ----------
+  function columns(host, rows, label) {
+    host.textContent = "";
+    var W = Math.max(280, host.clientWidth), H = 240, m = { l: 48, r: 8, t: 12, b: 28 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    var vals = rows.map(function (r) { return r.value; }).concat([0]);
+    var ts = ticks(Math.min.apply(null, vals), Math.max.apply(null, vals), 4), lo = ts[0], hi = ts[ts.length - 1];
+    function Y(v) { return m.t + (hi - v) / (hi - lo) * ph; }
+    var slot = pw / rows.length, bw = Math.max(4, Math.min(28, slot - 2)), R = Math.min(4, bw / 2);
+    var svg = sv("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label }, host);
+    ts.forEach(function (t) {
+      sv("line", { x1: m.l, x2: m.l + pw, y1: Y(t), y2: Y(t), "class": Math.abs(t) < 1e-12 ? "day0" : "grid" }, svg);
+      stext(svg, m.l - 8, Y(t) + 4, num(t, 2, true), "tick", "end");
+    });
+    var tip = tooltip(host), every = slot < 34 ? 2 : 1;
+    rows.forEach(function (r, i) {
+      var x = m.l + slot * i + (slot - bw) / 2, y0 = Y(0), y1 = Y(r.value), up = y1 < y0, hgt = Math.abs(y1 - y0), rr = Math.min(R, hgt);
+      var d = up
+        ? "M" + x + "," + y0 + "V" + (y1 + rr) + "Q" + x + "," + y1 + " " + (x + rr) + "," + y1 + "H" + (x + bw - rr) + "Q" + (x + bw) + "," + y1 + " " + (x + bw) + "," + (y1 + rr) + "V" + y0 + "Z"
+        : "M" + x + "," + y0 + "V" + (y1 - rr) + "Q" + x + "," + y1 + " " + (x + rr) + "," + y1 + "H" + (x + bw - rr) + "Q" + (x + bw) + "," + y1 + " " + (x + bw) + "," + (y1 - rr) + "V" + y0 + "Z";
+      sv("path", { d: d, "class": "bar" + (r.faint ? " faint" : "") }, svg);
+      if (i % every === 0 || i === rows.length - 1) stext(svg, x + bw / 2, H - 8, r.short, "tick", "middle");
+      var hit = sv("rect", { x: m.l + slot * i, y: m.t, width: slot, height: ph, "class": "hit" }, svg);
+      hit.addEventListener("pointermove", function () {
+        tip.show(x + bw / 2, Math.min(y0, y1), r.label, [{ value: gap(r.value), name: "平均差" }, { value: r.n, name: "天（結算日／平常日）" }]);
+      });
+      hit.addEventListener("pointerleave", tip.hide);
+    });
+  }
+
+  var M = S.meta, main = T.main, mde = S.mde.mde_g;
+  $("q-n").textContent = num(main.n_expiry, 0) + " 個結算日、" + num(main.n_other, 0) + " 個平常日";
+  $("q-all").textContent = num(M.n_expiry, 0) + " 個結算日、" + num(M.n_other, 0) + " 個平常日";
+  $("answer").textContent = "結算日比平常日平均多往目標靠 " + gap(main.effect) + " 個履約價間距，負號表示略微遠離；95% 信賴區間 " + ci(main) +
+    "，不顯著（" + both(main) + "）。事先算好的能測到的最小效果是 " + num(mde, 2) + " 個間距，大約 " + num(mde * 50, 0) + " 點；信賴區間的上限比它小得多，所以就算有拉近，也小到這份資料測不出來。";
+
+  var NAME = {
+    main: ["結算日比平常日", "多數結算日是星期三"],
+    friday_did: ["星期五改制前後", "對照：星期一、二"],
+    dose: ["未平倉越集中，拉得越多？", "集中度每多 10 個百分點"],
+    landing: ["收在目標半個間距內", "比例差，百分點"],
+    all_days: ["不限 13:00 的距離", ""],
+    pull: ["改量「離目標的距離縮短多少」", ""],
+    tue_thu_control: ["只用星期二、四當對照", ""],
+    k_call: ["目標改成買權未平倉最多", ""],
+    k_put: ["目標改成賣權未平倉最多", ""],
+    k_max_pain: ["目標改成 max pain", "買方總價值最小的履約價"],
+    since_2018: ["只用 2018 年以後", ""],
+    d0_le_1: ["13:00 離目標 1 個間距以內", ""],
+    d0_le_3: ["13:00 離目標 3 個間距以內", ""],
+    friday_did_all_days: ["星期五改制前後，全部日子", "看到結果後才加的"]
+  };
+
+  // ---------- figure 1 ----------
+  var E = S.example_day, sec = function (t) { var p = t.split(":"); return +p[0] * 3600 + +p[1] * 60 + +p[2]; };
+  var ex = E.ticks.map(function (t) { return sec(t[0]); }), ev = E.ticks.map(function (t) { return t[1]; });
+  var below = E.k_star < E.i1300, toward = (E.s - E.i1300) * (below ? -1 : 1) / E.g;
+  function fig1() {
+    var xt = [];
+    for (var k = 0; k <= 7; k++) xt.push({ v: sec("12:55:00") + k * 300, label: ["12:55", "13:00", "13:05", "13:10", "13:15", "13:20", "13:25", "13:30"][k], minor: k % 2 === 1 });
+    lines($("c1"), {
+      x: ex, height: 260, left: 56, xTicks: xt, yTick: function (v) { return num(v, 0); },
+      label: E.date + " 12:55 到 13:30 的加權指數。13:00 是 " + num(E.i1300, 0) + " 點，結算價 " + num(E.fsp, 0) + " 點。",
+      band: { from: sec("13:00:00"), to: sec("13:25:00"), label: "算平均的時段" },
+      refs: [{ v: E.s, label: "結算價 " + num(E.fsp, 0) }],
+      points: [{ x: sec("13:00:00"), y: E.i1300, dot: "d-a" }],
+      series: [{ name: "加權指數", values: ev, cls: "s-a", dot: "d-a", key: "k-a", fmt: function (v) { return num(v, 2); } }],
+      title: function (i) { return E.ticks[i][0]; }
+    });
+  }
+  $("s1").textContent = E.date + "，13:00 指數 " + num(E.i1300, 2) + " 點，結算價 " + num(E.fsp, 0) + " 點（自己照規則算是 " + num(E.s, 2) + "）。前一天未平倉最多的履約價是 " +
+    num(E.k_star, 0) + "，在 13:00 指數" + (below ? "下方 " : "上方 ") + num(Math.abs(E.i1300 - E.k_star), 0) + " 點，遠到畫不進圖裡。這天指數往" + (toward < 0 ? "遠離" : "靠近") +
+    "它的方向走了 " + num(Math.abs(toward), 2) + " 個間距（間距 " + num(E.g, 0) + " 點）。目標離這麼遠，這天不在主要樣本裡。";
+
+  // ---------- figure 2 ----------
+  var Dd = S.distribution, mids = Dd.edges.slice(0, -1).map(function (e, i) { return (e + Dd.edges[i + 1]) / 2; });
+  var pct = function (v) { return num(v * 100, 1) + "%"; };
+  function fig2() {
+    lines($("c2"), {
+      x: mids, height: 250, zero: true, yTick: function (v) { return num(v * 100, 0) + "%"; },
+      xTicks: [-3, -2, -1, 0, 1, 2, 3].map(function (v) { return { v: v, label: v === 0 ? "0" : num(v, 0, true) }; }),
+      label: "結算日和平常日往目標移動幅度的分布。數字在下面的表。",
+      series: [{ name: "結算日", values: Dd.expiry, cls: "s-a", dot: "d-a", key: "k-a", fmt: pct },
+               { name: "平常日", values: Dd.other, cls: "s-b", dot: "d-b", key: "k-b", fmt: pct }],
+      title: function (i) { return num(Dd.edges[i], 2, true) + " 到 " + num(Dd.edges[i + 1], 2, true) + " 個間距"; }
+    });
+  }
+  table($("t2"), ["往目標移動（間距）", "結算日", "平常日"], mids.map(function (_, i) {
+    return { cells: [num(Dd.edges[i], 2, true) + " 到 " + num(Dd.edges[i + 1], 2, true), pct(Dd.expiry[i]), pct(Dd.other[i])] };
+  }).filter(function (r, i) { return Dd.expiry[i] || Dd.other[i]; }));
+  var near = function (a) { var k = Dd.edges.indexOf(0); return a[k - 1] + a[k]; };
+  $("s2").textContent = "移動不到 ±0.25 個間距的，結算日佔 " + pct(near(Dd.expiry)) + "，平常日佔 " + pct(near(Dd.other)) +
+    "。結算日的最後半小時動得比較多，但往目標和遠離的都有，沒有整個往右偏。平均差 " + gap(main.effect) + " 個間距（" + both(main) + "），不顯著。";
+  var neg = S.tests.filter(function (t) { return t.role === "robust" && t.significant; });
+  $("s-robust").textContent = "九種換個做法的穩健性檢定裡，有 " + neg.length + " 種通過了兩種檢定，而且方向都是負的，也就是結算日更遠離目標：" +
+    neg.map(function (t) { return NAME[t.label][0] + "（" + gap(t.effect) + "）"; }).join("、") + "。其他的都不顯著。所以最多只能說，結算日可能略微遠離，看不到被拉近。";
+
+  // ---------- figure 3 ----------
+  var V = S.did_series, mi = V.month.map(function (_, i) { return i; }), reformAt = V.month.indexOf(M.reform.slice(0, 7));
+  var g3 = function (v) { return gap(v) + " 間距"; };
+  function fig3() {
+    lines($("c3"), {
+      x: mi, height: 260, zero: true, yTick: function (v) { return num(v, 1, true); },
+      xTicks: V.month.map(function (mo, i) { return { v: i, label: mo.slice(5) === "01" ? mo.slice(0, 4) : mo.slice(5) === "07" ? "7 月" : "", minor: mo.slice(5) !== "01" }; }).filter(function (t) { return t.label; }),
+      label: "2023 年起每月星期五和星期一、二的平均移動幅度。數字在下面的表。",
+      vline: { v: reformAt, label: "第一個星期五結算日" },
+      series: [{ name: "星期五", values: V.friday, cls: "s-a", dot: "d-a", key: "k-a", fmt: g3 },
+               { name: "星期一、二", values: V.mon_tue, cls: "s-b", dot: "d-b", key: "k-b", fmt: g3 }],
+      title: function (i) { return V.month[i]; }
+    });
+  }
+  table($("t3"), ["月", "星期五", "星期一、二"], V.month.map(function (mo, i) {
+    return { cells: [mo, V.friday[i] == null ? "—" : gap(V.friday[i]), V.mon_tue[i] == null ? "—" : gap(V.mon_tue[i])] };
+  }));
+  var F = T.friday_did, FA = T.friday_did_all_days;
+  $("s-friday").textContent = "可是事先定的主要樣本（13:00 離目標 2 個間距以內）裡，改制後的星期五只有 " + F.n_expiry + " 天，這個檢定答不了。表 1 照實列出它的數字，但沒有意義。看到這個問題後，我改用全部日子再算一次，標成事後探索。";
+  $("s3").textContent = "用全部日子，改制後星期五比星期一、二多往目標靠 " + gap(FA.effect) + " 個間距，區間 " + ci(FA) + "（" + both(FA) +
+    "），沒有同時通過兩種檢定。改制後只有 " + FA.n_expiry + " 個星期五，每個月的平均跳動很大。";
+
+  // ---------- figure 4 ----------
+  var Y4 = S.by_year.map(function (r) {
+    return { label: r.year + " 年", short: String(r.year).slice(2), value: r.effect, n: r.n_expiry + "／" + r.n_other, faint: r.n_expiry < 20 };
+  });
+  function fig4() { columns($("c4"), Y4, "每年結算日減平常日的平均差。數字在下面的表。"); }
+  table($("t4"), ["年", "平均差（間距）", "結算日", "平常日"], S.by_year.map(function (r) {
+    return { cells: [r.year, gap(r.effect), r.n_expiry, r.n_other] };
+  }));
+  var full = S.by_year.filter(function (r) { return r.n_expiry >= 20; });
+  $("s4").textContent = "結算日有 20 天以上的 " + full.length + " 年裡，" + full.filter(function (r) { return r.effect < 0; }).length + " 年是負的，也就是結算日比較遠離目標，" +
+    full.filter(function (r) { return r.effect >= 0; }).length + " 年是正的，但差距都不大。";
+  var late = S.by_year.filter(function (r) { return r.year >= 2024; });
+  $("s-shrink").textContent = "主要樣本在近幾年變得很少：" + late.map(function (r) { return r.year + " 年 " + r.n_expiry + " 個結算日"; }).join("、") +
+    "。原因是目標履約價越來越常落在離指數很遠的地方，圖 1 那天就差了 " + num(Math.abs(E.i1300 - E.k_star), 0) + " 點。";
+
+  // ---------- table 1 ----------
+  function cells(name, sub, t, n) {
+    var f = t === T.landing ? function (v) { return num(v * 100, 1, true); } : t === T.dose ? function (v) { return gap(v / 10); } : gap;
+    return { bold: t.significant, cells: [[name, sub], [f(t.effect), "（" + f(t.ci_low) + " 到 " + f(t.ci_high) + "）"], pval(t.p1), pval(t.p2), n, t.significant ? "顯著" : "不顯著"] };
+  }
+  var rows = [];
+  [["main", "主要"], ["secondary", "次要"], ["robust", "穩健性（主要檢定換個做法）"], ["exploratory", "事後探索（看到結果後才加的）"]].forEach(function (g) {
+    rows.push({ group: g[1] });
+    S.tests.filter(function (t) { return t.role === g[0]; }).forEach(function (t) {
+      var did = /friday_did/.test(t.label);
+      rows.push(cells(NAME[t.label][0], NAME[t.label][1], t, did ? "星期五 " + t.n_expiry + " 天" : t.n_other == null ? t.n_expiry + " 個結算日" : num(t.n_expiry, 0) + "／" + num(t.n_other, 0)));
+      if (did) rows.push(cells("　同樣做法換成星期四", "星期四沒有改制，當參考", t.thursday, "星期四 " + t.thursday.n_expiry + " 天"));
+    });
+  });
+  table($("ttests"), ["檢定", "效果", "t／z 檢定 p", "第二個 p", "天數（結算日／平常日；改制檢定是改制後）", "結論"], rows);
+  $("mde-text").textContent = "只用平常日模擬：在 " + num(S.mde.n_expiry_assumed, 0) + " 個假的結算日裡加進一個固定的拉近幅度，看要多大才有八成機會讓兩種檢定都通過。答案是 " +
+    num(mde, 2) + " 個間距。這是在看結算日的結果之前就算好、先存進 git 的。";
+  $("li-check").textContent = "對帳：自己照規則算的結算價，跟期交所公布的最後結算價比，" + num(M.n_expiry, 0) + " 個結算日全部差在 1 點以內。";
+
+  function draw() { fig1(); fig2(); fig3(); fig4(); }
+  draw();
+  var width = $("c1").clientWidth;
+  window.addEventListener("resize", function () { if ($("c1").clientWidth !== width) { width = $("c1").clientWidth; draw(); } });
+})();
+</script>
+</body>
+</html>
