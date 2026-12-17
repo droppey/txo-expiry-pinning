@@ -99,3 +99,15 @@ def test_parse_unpadded_dates():
     raw = ["2012/1/2", "201201W1", "7000", "賣權", "7"]
     got = options.parse([raw]).iloc[0]
     assert got.date == T("2012-01-02") and got.oi == 7 and got.cp == "P"
+
+
+def test_expiries_from_last_appearance():
+    oi = options.parse([row("2025/07/01", "202507W1", 1, "買權", "1"), row("2025/07/02", "202507W1", 1, "買權", "1"),
+                        row("2025/07/02", "202507F1", 1, "買權", "1"), row("2025/07/04", "202507F1", 1, "賣權", "1"),
+                        row("2025/07/04", "202507W2", 1, "買權", "1"), row("2025/07/07", "202507W2", 1, "買權", "1")])
+    fsp = [("2025-07-02", "202507W1", 22000.0)]
+    exp = options.expiries_from_oi(oi, fsp)
+    # 202507W2 is still trading on the last day in the data, so its expiry is unknown and it is left out
+    assert exp[["date", "contract"]].to_dict("records") == [
+        {"date": T("2025-07-02"), "contract": "202507W1"}, {"date": T("2025-07-04"), "contract": "202507F1"}]
+    assert exp.fsp.iloc[0] == 22000.0 and pd.isna(exp.fsp.iloc[1])  # no official price on the page for that one

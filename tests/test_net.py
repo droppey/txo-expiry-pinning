@@ -120,7 +120,7 @@ FSP_HTML = """<tbody> <TR bgcolor="#FFFFFF" class="12bk"> <TD width="14%" align=
 def test_fsp_table_parses_rows(tmp_raw, fake_download):
     fake_download(FSP_HTML.encode("utf-8"))
     rows = net.fsp_table(2025)
-    assert ("2025-11-12", "202511W2", 28058.0) in rows and len(rows) == 2
+    assert ("2025-11-12", "202511W2", 28058.0) in rows and len(rows) == 8  # same fake page for all four quarters
 
 
 def test_fsp_table_empty_raises(tmp_raw, fake_download):
@@ -128,3 +128,75 @@ def test_fsp_table_empty_raises(tmp_raw, fake_download):
     with pytest.raises(RuntimeError):
         net.fsp_table(2025)
     assert not list(tmp_raw.glob("*"))
+
+
+def test_fsp_table_asks_one_quarter_at_a_time(tmp_raw, monkeypatch):
+    # The page returns only the last three months of a longer range, so a year takes four queries.
+    def fake(url, form=None):
+        m = int(form["start_month"])
+        assert int(form["end_month"]) == m + 2 and form["start_year"] == form["end_year"] == "2025"
+        return (f'<TD>2025/{m:02}/15</TD><TD>2025{m:02}W3</TD><TD>100</TD>').encode()
+    monkeypatch.setattr(net, "_download", fake)
+    assert [r[0] for r in net.fsp_table(2025)] == ["2025-01-15", "2025-04-15", "2025-07-15", "2025-10-15"]
+
+
+def test_fsp_table_can_start_mid_year(tmp_raw, monkeypatch):
+    asked = []
+    def fake(url, form=None):
+        asked.append(form["start_month"])
+        return f'<TD>2012/{int(form["start_month"]):02}/15</TD><TD>x</TD><TD>1</TD>'.encode()
+    monkeypatch.setattr(net, "_download", fake)
+    net.fsp_table(2012, from_month=10)
+    assert asked == ["10"]
+
+
+EMPTY_FSP = "<table><tbody> </tbody></table><p>註：</p><li>臺指選擇權(TXO)資料自2002年1月開始；</li>"
+
+
+def test_fsp_quarter_the_site_leaves_empty_is_no_rows(tmp_raw, fake_download):
+    # The page really has no rows for some quarters (2012-Q2, 2025-Q2) but is otherwise a normal page.
+    fake_download(EMPTY_FSP.encode("utf-8"))
+    assert net.fsp_table(2025) == []
+
+
+def test_fsp_months_are_zero_padded(tmp_raw, monkeypatch):
+    # The page silently ignores "4" and answers with another quarter; "04" works.
+    asked = []
+    def fake(url, form=None):
+        asked.append((form["start_month"], form["end_month"]))
+        return f'<TD>2025/{form["start_month"]}/15</TD><TD>x</TD><TD>1</TD>'.encode()
+    monkeypatch.setattr(net, "_download", fake)
+    net.fsp_table(2025)
+    assert asked == [("01", "03"), ("04", "06"), ("07", "09"), ("10", "12")]
+
+
+def test_download_retries_reset_connections_and_5xx(monkeypatch):
+    import urllib.error
+    waits, calls = [], []
+
+    class Reply:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"ok"
+
+    def fake_urlopen(req, timeout, context):
+        calls.append(1)
+        if len(calls) == 1:
+            raise urllib.error.URLError(ConnectionResetError(10054, "reset"))
+        if len(calls) == 2:
+            raise urllib.error.HTTPError("u", 520, "", {}, None)
+        return Reply()
+    monkeypatch.setattr(net.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(net.time, "sleep", waits.append)
+    assert net._download("https://example.invalid") == b"ok"
+    assert len(calls) == 3 and waits == sorted(waits) and waits[-1] > waits[0]
+
+
+def test_download_does_not_retry_404(monkeypatch):
+    import urllib.error
+    def fake_urlopen(req, timeout, context):
+        raise urllib.error.HTTPError("u", 404, "", {}, None)
+    monkeypatch.setattr(net.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(net.time, "sleep", lambda s: None)
+    with pytest.raises(urllib.error.HTTPError):
+        net._download("https://example.invalid")

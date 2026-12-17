@@ -11,6 +11,7 @@ import os
 import re
 import ssl
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -31,16 +32,23 @@ def ssl_context() -> ssl.SSLContext:
     return ctx
 
 
+WAITS = (1, 10, 30, 60, 120)  # seconds before each try; servers that reset connections need minutes, not seconds
+
+
 def _download(url: str, form: dict | None = None) -> bytes:
     body = urllib.parse.urlencode(form).encode() if form else None
     req = urllib.request.Request(url, data=body, headers={"User-Agent": "Mozilla/5.0"})
-    for attempt in range(3):  # TAIFEX sometimes drops the connection halfway through a yearly file
-        time.sleep(1 + 4 * attempt)
+    for attempt, wait in enumerate(WAITS):
+        time.sleep(wait)
         try:
             with urllib.request.urlopen(req, timeout=120, context=ssl_context()) as r:
                 return r.read()
-        except (http.client.IncompleteRead, ConnectionError, TimeoutError):
-            if attempt == 2:
+        except urllib.error.HTTPError as e:  # a subclass of URLError, so it comes first
+            if e.code < 500 or attempt == len(WAITS) - 1:
+                raise
+        except (urllib.error.URLError, http.client.IncompleteRead, ConnectionError, TimeoutError):
+            # TAIFEX drops yearly files halfway; TWSE resets the connection when asked too often
+            if attempt == len(WAITS) - 1:
                 raise
 
 
@@ -92,23 +100,37 @@ FSP_ROW = re.compile(r"<TD[^>]*>\s*(\d{4})/(\d{2})/(\d{2})\s*</TD>\s*<TD[^>]*>\s
                      r"<TD[^>]*>\s*([\d,]+(?:\.\d+)?)\s*</TD>", re.I)
 
 
-def _fsp_rows(html: str, year: int) -> list[tuple[str, str, float]]:
+SITE_NOTE = "臺指選擇權(TXO)資料自2002年1月開始"  # footnote on every real page, error pages lack it
+
+
+def _fsp_rows(html: str, what: str) -> list[tuple[str, str, float]]:
     rows = [(f"{y}-{m}-{d}", c, float(v.replace(",", ""))) for y, m, d, c, v in FSP_ROW.findall(html)]
-    if not rows:
-        raise RuntimeError(f"TAIFEX final settlement prices {year}: no rows in the reply")
+    # The site really has no rows for some quarters (2012-Q2, 2025-Q2); that page still has its table and notes.
+    if not rows and not ("<tbody>" in html and SITE_NOTE in html):
+        raise RuntimeError(f"TAIFEX final settlement prices {what}: the reply is not the price page")
     return rows
 
 
-def fsp_table(year: int) -> list[tuple[str, str, float]]:
-    """(date, contract, final settlement price) of every TXO contract that expired in that calendar year."""
-    cache = RAW / f"fsp_{year}.html"
-    if cache.exists():
-        return _fsp_rows(cache.read_text(encoding="utf-8"), year)
-    body = _download(TAIFEX_FSP, {"commodityIds": "2", "_all": "on", "start_year": str(year), "start_month": "1",
-                                  "end_year": str(year), "end_month": "12"})
-    rows = _fsp_rows(body.decode("utf-8", "replace"), year)
-    _write(cache, body)
-    return rows
+def fsp_table(year: int, from_month: int = 1) -> list[tuple[str, str, float]]:
+    """(date, contract, final settlement price) of every TXO contract that expired in that calendar year.
+
+    The page returns only the last three months of a longer range, so each quarter is its own query.
+    from_month skips earlier quarters (the site has no rows at all for 2012-Q2, before the study starts).
+    """
+    out = []
+    for first in (q for q in (1, 4, 7, 10) if q + 2 >= from_month):
+        what = f"{year}-Q{(first + 2) // 3}"
+        cache = RAW / f"fsp_{what}.html"
+        if cache.exists():
+            rows = _fsp_rows(cache.read_text(encoding="utf-8"), what)
+        else:
+            body = _download(TAIFEX_FSP, {"commodityIds": "2", "_all": "on", "start_year": str(year),
+                                          "start_month": f"{first:02}", "end_year": str(year),
+                                          "end_month": f"{first + 2:02}"})  # unpadded months are ignored
+            rows = _fsp_rows(body.decode("utf-8", "replace"), what)
+            _write(cache, body)
+        out += sorted(rows)
+    return out
 
 
 def intraday(day: str) -> list[tuple[str, float]]:

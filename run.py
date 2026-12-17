@@ -30,7 +30,8 @@ def load_options() -> tuple[pd.DataFrame, pd.DataFrame, pd.DatetimeIndex]:
     oi = pd.concat(parts, ignore_index=True)
     oi["contract"] = oi["contract"].astype(str).astype("category")
     oi = oi[oi["date"] <= end]
-    exp = options.expiries([r for y in range(FIRST_YEAR, end.year + 1) for r in net.fsp_table(y)])
+    fsp = [r for y in range(FIRST_YEAR, end.year + 1) for r in net.fsp_table(y, from_month=10 if y == FIRST_YEAR else 1)]
+    exp = options.expiries_from_oi(oi, fsp)
     return oi, exp, options.trading_days(oi)
 
 

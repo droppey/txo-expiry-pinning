@@ -22,6 +22,19 @@ def expiries(fsp: list[tuple[str, str, float]]) -> pd.DataFrame:
     return df.sort_values(["date", "contract"], ignore_index=True)
 
 
+def expiries_from_oi(oi: pd.DataFrame, fsp: list[tuple[str, str, float]]) -> pd.DataFrame:
+    """Each contract expires on the last day it appears; contracts still trading on the last day are left out.
+
+    The official settlement price is attached where the TAIFEX page has one (some quarters it has none).
+    """
+    last = oi.groupby("contract", observed=True)["date"].max()
+    last = last[last < oi["date"].max()]
+    exp = pd.DataFrame({"date": last.to_numpy(), "contract": last.index.astype(str)})
+    official = expiries(fsp)[["contract", "fsp"]] if fsp else pd.DataFrame(columns=["contract", "fsp"])
+    exp = exp.merge(official, on="contract", how="left")
+    return exp.astype({"fsp": "float64"}).sort_values(["date", "contract"], ignore_index=True)
+
+
 def trading_days(oi: pd.DataFrame) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(sorted(oi["date"].unique()))
 
