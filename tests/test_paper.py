@@ -68,3 +68,27 @@ def test_review_caveats_in_paper():
     assert "would have been found" not in text and "would most likely have been detected" not in text
     assert "not informative" in text and "as noisy as" in text and "drift" in text and "understates" in text
     assert "moving slightly _away_" not in text
+
+
+def _abstract(text: str) -> str:
+    return text[text.index("*Abstract.*"):text.index("*JEL:*")]
+
+
+def test_outside_review_fixes_in_paper():
+    from study import stats
+    text = MAIN.read_text(encoding="utf-8")
+    ab = _abstract(text)
+    assert "must happen in that window" not in text           # a push before 13:00 also moves the average
+    assert "Welch" in ab and "randomization" in ab and "index points" in ab
+    assert all(f"{label}:" in text for label in stats.EXPLORATORY)  # every post hoc row has a table label
+    assert "<tab-sample>" in text and "<sec-posthoc>" in text and "net short" in text
+    assert "0.05 gaps of $K^*$, hence" in text                # why the landing row has more days
+
+
+def test_reference_formatting():
+    bib = (PAPER / "refs.bib").read_text(encoding="utf-8")
+    stoll = bib[bib.index("@article{stoll1987"):]
+    stoll = stoll[:stoll.index("\n}")]
+    assert "16--28" in stoll and "10.2469/faj.v43.n2.16" in stoll
+    assert '"{Student' not in bib                             # straight quotes inside a title print as ''
+    assert 'show "?.": "?"' in MAIN.read_text(encoding="utf-8")  # hayagriva adds a period after a closing ?

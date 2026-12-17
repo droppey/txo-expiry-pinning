@@ -124,12 +124,15 @@ def by_year(res: dict, out: Path) -> None:
         full = [r for r in rows if r["year"] not in thin]
         ax.plot([r["year"] for r in full], [r["effect"] for r in full], color=BLUE, linewidth=2, marker="o",
                 markersize=5, markeredgecolor="white", markeredgewidth=1.5)
-        for r in rows:
+        ys = [r["effect"] for r in rows]
+        for i, r in enumerate(rows):
             if r["year"] in thin:
                 ax.plot(r["year"], r["effect"], marker="o", markersize=5, color="white", markeredgecolor=BLUE,
                         markeredgewidth=1.5)
-                ax.annotate(f"n = {r['n_expiry']}", (r["year"], r["effect"]), textcoords="offset points",
-                            xytext=(0, 7 if r["effect"] >= 0 else -12), ha="center", fontsize=7.5, color=INK2)
+                dip = all(ys[j] > ys[i] for j in (i - 1, i + 1) if 0 <= j < len(ys))  # lines leave upward: label below
+                ax.annotate(str(r["n_expiry"]), (r["year"], r["effect"]), textcoords="offset points",
+                            xytext=(0, -12 if dip else 6), ha="center", fontsize=7.5, color=INK2)
+        ax.margins(y=0.15)
         ax.set_xticks([r["year"] for r in rows], [str(r["year"])[2:] for r in rows])
         ax.set_title("Expiry-day minus other-day mean move toward K*, by year (strike gaps)", loc="left", fontsize=8.5)
         _save(fig, out)

@@ -42,6 +42,15 @@
 #let late = r.by_year.filter(y => y.year >= 2024)
 #let E = r.example_day
 #let pct(x) = fmt(100 * x, d: 1) + "%"
+#let SU = r.summary
+#let ND = T.net_of_drift
+#let MO = T.monthly_expiry
+#let WK = T.weekly_expiry
+#let LK = T.local_k
+#let FL = T.friday_did_local
+#let BP = T.main_bps
+#let posthoc = r.tests.filter(t => t.role == "exploratory")
+#let mde_pts = D.mde_g * 50
 #let near(a) = { let k = r.distribution.edges.position(e => e == 0); a.at(k - 1) + a.at(k) }
 
 // the prose below says these things; stop the build if the results ever disagree
@@ -56,6 +65,14 @@
 #assert(late.all(y => y.n_expiry < 15))
 #assert(E.k_star < E.i1300)
 #assert(near(r.distribution.expiry) < near(r.distribution.other))
+#assert(not ND.significant and ND.effect < 0 and ND.drift.effect > 0 and ND.drift.p1 < 0.05)
+#assert(calc.abs(SU.expiry.above - 0.5) < 1 / 10 and calc.abs(SU.other.above - 0.5) < 1 / 10)  // "about half"
+#assert(not MO.significant and not WK.significant and MO.effect < 0 and WK.effect < 0)
+#assert(not LK.significant and LK.ci_low < 0 and LK.ci_high > 0 and LK.n_expiry > 2 * M.n_expiry)
+#assert(not FL.significant and FL.ci_low < 0 and FL.ci_high > 0 and FL.n_expiry > 50)
+#assert(BP.significant and BP.ci_high < 0)
+#assert(posthoc.filter(t => t.significant).map(t => t.label) == ("main_bps",))
+#assert(r.filters.last().expiry == M.n_expiry and r.filters.last().other == M.n_other)
 
 #metadata((main_sig: M.significant,)) <headline>
 
@@ -93,7 +110,7 @@
 #pad(x: 2.2em)[
   #set text(size: 9.8pt)
   #set par(first-line-indent: 0em)
-  *Abstract.* Traders in Taiwan say that on option expiry days the TAIEX is drawn to the strike with the largest open interest. TAIEX options settle on the average of the index over the last half hour of trading, so any pull must happen in that window. Using five-second index data and daily open interest for #int(r.meta.n_expiry) expiry days from #yr(r.meta.start) to #yr(r.meta.end), I compare how far the index moves toward that strike between 13:00 and the settlement average on expiry days and on other days. The pre-specified main test finds no pull: expiry days move #sg(M.effect) strike gaps relative to other days (95 percent interval #ci(M)#[;] #ps(M)), and the upper end of the interval lies below the smallest effect the design could detect, #fmt(D.mde_g, d: 2) gaps, fixed before the expiry days were examined. Three of nine robustness checks give significant negative estimates, which reflect volatility and upward drift on expiry afternoons rather than a push away from the target. A second question, whether Fridays drew closer after Friday weekly options began in 2025, cannot be answered with the pre-specified sample, which keeps only #nw(F.n_expiry) post-reform Friday.
+  *Abstract.* Traders in Taiwan say that on option expiry days the TAIEX is drawn to the strike with the largest open interest. TAIEX options settle on the average of the index over the last half hour of trading. Using five-second index data and daily open interest for #int(r.meta.n_expiry) expiry days from #yr(r.meta.start) to #yr(r.meta.end), I compare how far the index moves toward that strike between 13:00 and the settlement average on expiry days and on other days. The pre-specified main test finds no pull: expiry days move #sg(M.effect) strike gaps relative to other days (95 percent interval #ci(M)#[;] Welch _p_ #pe(M.p1) and randomization _p_ #pe(M.p2), where the design requires both below 0.05). The upper end of the interval lies below the smallest effect the design could detect, #fmt(D.mde_g, d: 2) gaps or about #fmt(mde_pts, d: 0) index points, fixed before the expiry days were examined. Three of nine robustness checks give significant negative estimates, which reflect volatility and upward drift on expiry afternoons rather than a push away from the target. A second question, whether Fridays drew closer after Friday weekly options began in 2025, cannot be answered with the pre-specified sample, which keeps only #nw(F.n_expiry) post-reform Friday. Post hoc checks added after an outside review, including a target restricted to strikes near the index that keeps the recent years, find no pull on expiry days and no change on Fridays.
   #v(0.4em)
   *JEL:* G13, G14. #h(1em) *Keywords:* option expiration, pinning, settlement price, TAIEX options.
 ]
@@ -116,14 +133,39 @@ The final settlement price of TAIEX options is the simple average of every index
 
 *Open interest.* Daily open interest by strike for every TAIEX option contract from the Taiwan Futures Exchange, regular session only. The expiry calendar comes from the last day each contract appears; every expiry has an official settlement price, and the calendar follows the holiday rule above without exception.
 
-*Target strike.* For each day, $K^*$ is the strike with the largest combined call and put open interest at the previous close, summed over the contracts with the nearest expiry. On expiry days these are the contracts that expire that day.
+*Target strike.* For each day, $K^*$ is the strike with the largest combined call and put open interest at the previous close, summed over the contracts with the nearest expiry. On expiry days these are the contracts that expire that day. @tab-sample shows how the exclusion rules of @sec-method narrow the #int(r.meta.n_days) days to the main sample, and describes it in index points.
+
+#let fl = r.filters
+#let frow(name, i) = (name, int(fl.at(i).expiry), int(fl.at(i).other))
+#let srow(name, k, d: 1) = (name, ..(SU.expiry, SU.other).map(g => if d == 0 { int(calc.round(g.at(k))) } else { fmt(g.at(k), d: d) }))
+#figure(
+  block(width: 100%)[#table(
+    columns: (1fr, auto, auto),
+    align: (left, right, right),
+    rule(0.8pt),
+    table.header([], [Expiry days], [Other days]),
+    rule(0.5pt),
+    panel(3)[Days remaining after each rule],
+    ..frow([All trading days], 0), ..frow([Drop intraday data gaps over five minutes], 1),
+    ..frow([Drop days with no open interest at the previous close], 2), ..frow([Drop open interest under a fifth of the yearly median], 3),
+    ..frow([Drop index within 0.05 gaps of $K^*$ at 13:00], 4), ..frow([Drop index more than two gaps from $K^*$: main sample], 5),
+    panel(3)[Main sample, index points],
+    ..srow([Index at 13:00, mean], "index", d: 0), ..srow([Strike gap $g$ at $K^*$, mean], "g"),
+    ..srow([Distance $|K^* - I|$, mean], "dist"), ..srow([Distance $|K^* - I|$ before the two-gap rule, median], "dist_all_median"),
+    ..srow([Share of days with $K^*$ above $I$], "above", d: 3),
+    ..srow([Move $S - I$, mean], "move_mean", d: 2), ..srow([Move $S - I$, standard deviation], "move_sd"),
+    rule(0.8pt),
+  )
+  #note[Rules apply in order; each row counts the days left after it. The median distance before the two-gap rule uses every day that passes the first four rules.]],
+  caption: [Sample construction and summary statistics.],
+) <tab-sample>
 
 #figure(
   image("fig1_example.svg", width: 100%),
   caption: [The index on the example day, chosen before any result was seen: the monthly expiry in November 2026. The grey band is the averaging window; the dashed line is the settlement average.],
 ) <fig-example>
 
-= Method
+= Method <sec-method>
 
 == The measure
 
@@ -137,7 +179,7 @@ The main sample keeps days on which the index at 13:00 is within two gaps of $K^
 
 The main test compares the mean of $m$ on expiry days with that on other days. The first _p_-value is from Welch's _t_-test @welch1947. The second comes from reassigning the expiry label at random within each calendar year 10,000 times. Shuffling the raw difference understates the _p_-value when the smaller group is the noisier one, as expiry days are here; a result counts as significant only if both are below 0.05, so the Welch test binds. Confidence intervals come from a bootstrap that resamples whole weeks.
 
-Before the expiry days were examined, the smallest detectable effect was computed from the other days alone: add a constant to the $m$ of #int(D.n_expiry_assumed) randomly chosen days and find the smallest constant that both tests detect 80 percent of the time. It is #fmt(D.mde_g, d: 2) gaps (commit f385b58). The calculation treats expiry days as noisy as other days; they turned out to be noisier, so the realised test is less powerful than this figure suggests. A correction to the settlement window, described in @sec-changes, was made after the first look at the results; the detectable effect was recomputed with it and did not change.
+Before the expiry days were examined, the smallest detectable effect was computed from the other days alone: add a constant to the $m$ of #int(D.n_expiry_assumed) randomly chosen days and find the smallest constant that both tests detect 80 percent of the time. It is #fmt(D.mde_g, d: 2) gaps (commit f385b58): about #fmt(mde_pts, d: 0) index points at the usual 50-point gap, or between #fmt(SU.mde_bps.at(0), d: 1) and #fmt(SU.mde_bps.at(1), d: 1) basis points of the index across the main sample. The calculation treats expiry days as noisy as other days; they turned out to be noisier, so the realised test is less powerful than this figure suggests. A correction to the settlement window, described in @sec-changes, was made after the first look at the results; the detectable effect was recomputed with it and did not change.
 
 Three secondary tests were specified. Whether more concentrated open interest goes with a larger pull, regressing $m$ on concentration on expiry days. Whether the index ends within half a gap of $K^*$ more often on expiry days. And a difference in differences: did Fridays move toward $K^*$ more after Friday expiries began, relative to Mondays and Tuesdays? Its second _p_-value compares the estimate with the same estimate at weekly placebo reform dates from 2018 onward, each with a window as long as the real one and ending before the reform @bertrand2004.
 
@@ -167,12 +209,24 @@ As a post hoc check, the same test on all days regardless of distance gives #sg(
 
 #figure(
   image("fig4_by_year.svg", width: 100%),
-  caption: [Mean move toward $K^*$ on expiry days minus other days, by year, main sample. From 2024 on, fewer than fifteen expiry days a year remain.],
+  caption: [Mean move toward $K^*$ on expiry days minus other days, by year, main sample. Hollow markers are years with fewer than twenty expiry days, labelled with their number of expiry days; from 2024 on, fewer than fifteen remain.],
 ) <fig-year>
 
 = Robustness
 
-Nine checks vary one choice of the main test (@tab-tests). Six leave the conclusion unchanged. The other three pass both tests with negative estimates: measuring the change in distance instead of $m$ (#sg(rsig.at(0).effect)), and using the strike with the largest put open interest (#sg(rsig.at(1).effect)) or the maximum-pain strike (#sg(rsig.at(2).effect)) as the target. They do not show the index being pushed away. The change in distance falls with volatility alone, and expiry afternoons are more volatile. The largest-put strike lies below the index on most days, so a negative estimate there mostly reflects upward drift on expiry afternoons. With many checks, a few passes are also expected by chance @harvey2016. What the checks do support is the absence of a pull.
+Nine checks vary one choice of the main test (@tab-tests). Six leave the conclusion unchanged. The other three pass both tests with negative estimates: measuring the change in distance instead of $m$ (#sg(rsig.at(0).effect)), and using the strike with the largest put open interest (#sg(rsig.at(1).effect)) or the maximum-pain strike (#sg(rsig.at(2).effect)) as the target. They do not show the index being pushed away. The change in distance falls with volatility alone, and expiry afternoons are more volatile. The largest-put strike lies below the index on most days, so a negative estimate there mostly reflects upward drift on expiry afternoons (@sec-posthoc). With many checks, a few passes are also expected by chance @harvey2016. What the checks do support is the absence of a pull.
+
+= Post hoc checks <sec-posthoc>
+
+After the paper was first published, an outside review raised points that the pre-specified tests do not address. The checks below answer them. Each was defined in code before it was run, but after the main results were known, so all are exploratory; they are in the post hoc panel of @tab-tests.
+
+*Drift.* Expiry afternoons rise more than other afternoons. Regressing the raw move $(S - I) \/ g$ on an expiry indicator, the side of $K^*$ and their product gives an expiry-day drift of #sg(ND.drift.effect) gaps (_p_ #pe(ND.drift.p1), standard errors clustered by week). Because $K^*$ lies above the index on about half of the days in both groups (#pct(SU.expiry.above) of expiry days, #pct(SU.other.above) of other days), the drift hardly moves the main estimate. The product term, which is the move toward $K^*$ with days above and below it weighted equally, is #sg(ND.effect) (95 percent interval #ci(ND)#[;] #ps(ND)).
+
+*Monthly and weekly expiries.* On the monthly expiry, when TAIEX futures settle on the same average and positions are larger, the estimate is #sg(MO.effect) from #MO.n_expiry days (#ps(MO)); weekly expiries give #sg(WK.effect) (#ps(WK)). Neither passes both tests, and both point the same way as the main estimate.
+
+*A local target.* $K^*$ is often a deep out-of-the-money put whose hedge hardly changes on the final afternoon, and the models of pinning work through options near the money. Taking instead the strike with the largest open interest within five gaps of the 13:00 index keeps #int(LK.n_expiry) expiry days and #int(LK.n_other) other days, recent years included, and gives #sg(LK.effect) (#ci(LK)#[;] #ps(LK)). With this target the Friday difference in differences has #FL.n_expiry post-reform Fridays and gives #sg(FL.effect) (#ci(FL)#[;] #ps(FL)): Fridays did not move closer to the target after the reform.
+
+*Scale.* The strike gap stayed at 50 points for most of the sample while the index rose several-fold, so a gap became a smaller share of the index and $m$ became much noisier. Measured in basis points of the index, which weights the early years more, the estimate is #sg(BP.effect, d: 2) basis points (#ci(BP)#[;] #ps(BP)) and passes both tests, again pointing away from the target rather than toward it. Like the negative robustness checks, this is no evidence of a pull, and as one of #nw(posthoc.len()) post hoc tests it is read with the same caution.
 
 #let lbl = (
   main: "Expiry vs other days", friday_did: "Friday reform (Fri vs Mon–Tue)", dose: "Open-interest concentration (slope)",
@@ -180,6 +234,9 @@ Nine checks vary one choice of the main test (@tab-tests). Six leave the conclus
   tue_thu_control: "Tuesdays and Thursdays as control", k_call: "Target: largest call OI", k_put: "Target: largest put OI",
   k_max_pain: "Target: maximum pain", since_2018: "From 2018", d0_le_1: "Within one gap at 13:00",
   d0_le_3: "Within three gaps at 13:00", friday_did_all_days: "Friday reform, all days",
+  net_of_drift: "Net of expiry-day drift", monthly_expiry: "Monthly expiries only", weekly_expiry: "Weekly expiries only",
+  local_k: "Local target (within five gaps)", friday_did_local: "Friday reform, local target",
+  main_bps: "Move in basis points",
 )
 #let scale(t) = if t.label == "landing" { 100 } else { 1 }
 #let n(t) = if t.n_other == none { int(t.n_expiry) } else if t.label.starts-with("friday") { str(t.n_expiry) + " Fri" } else { int(t.n_expiry) + " / " + int(t.n_other) }
@@ -199,10 +256,10 @@ Nine checks vary one choice of the main test (@tab-tests). Six leave the conclus
     panel(6)[Robustness],
     ..robust.map(t => trow(t, lbl.at(t.label))).flatten(),
     panel(6)[Post hoc],
-    ..trow(FA, lbl.friday_did_all_days), ..thu(FA),
+    ..posthoc.map(t => if t.label.starts-with("friday") { trow(t, lbl.at(t.label)) + thu(t) } else { trow(t, lbl.at(t.label)) }).flatten(),
     rule(0.8pt),
   )
-  #note[Effects in strike gaps toward $K^*$, expiry days minus other days, except: concentration is the slope per unit share of open interest at $K^*$; ending within half a gap is a difference in percentage points; the Friday rows are difference-in-differences estimates with standard errors clustered by week and _n_ counting post-reform Fridays or Thursdays. The second _p_-value randomizes expiry labels within years, concentration within years, or the reform date. Significant means both _p_-values below 0.05; significant rows: #rsig.map(t => lbl.at(t.label)).join(", ").]],
+  #note[Effects in strike gaps toward $K^*$, expiry days minus other days, except: concentration is the slope per unit share of open interest at $K^*$; ending within half a gap is a difference in percentage points and, unlike the other rows, also keeps days within 0.05 gaps of $K^*$, hence its larger _n_; net of drift is the coefficient on expiry × side of $K^*$ described in @sec-posthoc, its first _p_-value also from standard errors clustered by week; the basis-point row is in basis points of the index; the Friday rows are difference-in-differences estimates with standard errors clustered by week and _n_ counting post-reform Fridays or Thursdays. The second _p_-value randomizes expiry labels within years, concentration within years, or the reform date. Significant means both _p_-values below 0.05; significant rows: #(rsig + posthoc.filter(t => t.significant)).map(t => lbl.at(t.label)).join(", ").]],
   caption: [Every test.],
 ) <tab-tests>
 
@@ -210,12 +267,16 @@ Nine checks vary one choice of the main test (@tab-tests). Six leave the conclus
 
 Three changes were made after the design was committed. Two came before any result was seen. The reform date was moved from 27 June 2025, the listing date, to #r.meta.reform, the first Friday expiry, after the data showed no Friday contract expiring on the earlier dates. A calendar check that required exactly two expiries a week after the reform was replaced by the holiday rule, because Friday holidays move expiry to Monday. The third came after the first look at the results: the settlement average had included the 13:00:00 quote, which the exchange's rule excludes. With the correction, the computed average matches the official price on every expiry day; all results were recomputed, every verdict stayed the same, and estimates changed only in the third decimal place.
 
+After publication, an outside review led to the post hoc checks of @sec-posthoc, @tab-sample, and corrections to wording: the abstract had said a pull could only happen in the settlement window, although a push before 13:00 also moves the average. None of this changes a pre-specified result.
+
 = Limitations
 
-Most expiry days are Wednesdays, so the main comparison also compares Wednesdays with other days; using only Tuesdays and Thursdays as the comparison gives a similar estimate. The measure covers only the last half hour; a push earlier in the day would not be seen. The target is defined by total open interest at the previous close, which misses intraday positions and the night session. Even a difference between expiry days and other days would not say who caused it. And the shrinking main sample means the recent, high-volume years contribute little to the main test.
+Most expiry days are Wednesdays, so the main comparison also compares Wednesdays with other days; using only Tuesdays and Thursdays as the comparison gives a similar estimate. The measure covers only the last half hour; a push earlier in the day would not be seen. The target is defined by total open interest at the previous close, which misses intraday positions and the night session. Total open interest does not say whether market makers are net long or net short options at $K^*$: long positions would pull the index toward the strike and short positions push it away, so an average near zero could hide both. Even a difference between expiry days and other days would not say who caused it. And the shrinking main sample means the recent, high-volume years contribute little to the main test.
 
 = Conclusion
 
 From #yr(r.meta.start) to #yr(r.meta.end), the TAIEX did not move toward the strike with the largest open interest during the settlement window of option expiry days, compared with other days, and the confidence interval excludes a pull as small as #fmt(D.mde_g, d: 2) strike gaps. A half-hour averaging window appears to leave little room for pinning. Whether the new Friday expiries changed this could not be answered with the sample fixed in advance, and the post hoc answer is no clearer.
 
+// hayagriva prints "Estimates?." and "Options.”." in this style; drop the stray periods
+#show bibliography: it => { show "?.": "?"; show regex("\.”\."): ".”"; it }
 #bibliography("refs.bib", title: "References", style: "chicago-author-date")
