@@ -132,8 +132,11 @@ def main() -> None:
     export.write_data_js(clean, OUT)
     figures.draw_all(clean, PAPER)
     for t in tests:
+        eff = "—" if t["effect"] is None else f"{t['effect']:+.3f}"
         ci = "" if t["ci_low"] is None else f" [{t['ci_low']:+.3f}, {t['ci_high']:+.3f}]"
-        print(f"{t['role']:9} {t['label']:16} 效果 {t['effect']:+.3f}{ci}  p1={t['p1']:.3f}  p2={t['p2']:.3f}  "
+        p1 = "—" if t["p1"] is None else f"{t['p1']:.3f}"
+        p2 = "—" if t["p2"] is None else f"{t['p2']:.3f}"
+        print(f"{t['role']:9} {t['label']:16} 效果 {eff}{ci}  p1={p1}  p2={p2}  "
               f"顯著={t['significant']}  n={t['n_expiry']}/{t['n_other']}")
     print(f"wrote {RESULTS_JSON.relative_to(ROOT).as_posix()}, {OUT.relative_to(ROOT).as_posix()}")
 

@@ -110,7 +110,7 @@ def test_no_typst_punctuation_traps():
     """Markup that Typst renders wrongly: a semicolon right after #expr ends the expression and vanishes,
     and an apostrophe after a digit or a closing parenthesis comes out as a prime or an opening quote."""
     text = MAIN.read_text(encoding="utf-8")
-    for pattern, what in ((r"#[\w.\-]+(\([^()\n]*\))?;\s", "write \\; after #expr"),
+    for pattern, what in ((r"#[\w.\-]+(\([^()\n]*\))?(\[[^\[\]\n]*\])*;\s", "write \\; after #expr"),
                           (r"\d'", "use ’ after a digit"), (r"\)'", "use ’ after a parenthesis")):
         hits = [m.group(0) for m in re.finditer(pattern, text)]
         assert not hits, f"{what}: {hits}"

@@ -70,8 +70,16 @@ def _boot_ci(values: np.ndarray, labels: np.ndarray, weeks: np.ndarray, n: int,
 
 
 def _result(effect, ci, p1, p2, n1, n0) -> dict:
-    return {"effect": float(effect), "ci_low": ci[0], "ci_high": ci[1], "p1": float(p1), "p2": float(p2),
-            "significant": bool(p1 < ALPHA and p2 < ALPHA), "n_expiry": int(n1), "n_other": None if n0 is None else int(n0)}
+    return {
+        "effect": None if effect is None else float(effect),
+        "ci_low": None if ci[0] is None else float(ci[0]),
+        "ci_high": None if ci[1] is None else float(ci[1]),
+        "p1": None if p1 is None else float(p1),
+        "p2": None if p2 is None else float(p2),
+        "significant": bool(p1 is not None and p2 is not None and p1 < ALPHA and p2 < ALPHA),
+        "n_expiry": int(n1),
+        "n_other": None if n0 is None else int(n0),
+    }
 
 
 def _two_groups(d: pd.DataFrame, values: np.ndarray, p1_of, n_perm: int, n_boot: int, seed: int) -> dict:
@@ -108,23 +116,39 @@ def placebo_reforms(dates: pd.Series) -> tuple[list[pd.Timestamp], pd.Timedelta]
 
 
 def _did_means(y, treated, post) -> float:
-    return (y[treated & post].mean() - y[treated & ~post].mean()) - (y[~treated & post].mean() - y[~treated & ~post].mean())
+    cells = (y[treated & post], y[treated & ~post], y[~treated & post], y[~treated & ~post])
+    if any(len(c) == 0 for c in cells):
+        return float("nan")
+    return (cells[0].mean() - cells[1].mean()) - (cells[2].mean() - cells[3].mean())
 
 
 def _did(d: pd.DataFrame, col: str, treated_day: int) -> dict:
+    # 星期四在改制前一天（2025-07-10）就已改以星期五週選為最近契約
+    cut = pd.Timestamp(REFORM) - pd.Timedelta(days=1 if treated_day == 3 else 0)
     treated = (d["weekday"] == treated_day).to_numpy()
-    post = (d["date"] >= pd.Timestamp(REFORM)).to_numpy()
-    # 假日順延的結算日（例如星期五放假延到星期一）不能留在對照組；處理組只有改制後的那幾天才是結算日
+    post = (d["date"] >= cut).to_numpy()
+    # 假日順延的結算日不能留在非結算日的格子（對照組、改制前星期五、以及所有星期四）；只有改制後的星期五本身是結算日
     expiry = d["expiry"].to_numpy(bool)
-    keep = np.where(treated & post, True, ~expiry)
+    keep = np.where(treated & post, True, ~expiry) if treated_day == 4 else ~expiry
     d, treated, post = d[keep], treated[keep], post[keep]
+    cells = [int((treated & post).sum()), int((treated & ~post).sum()),
+             int((~treated & post).sum()), int((~treated & ~post).sum())]
+    n_post, n_other = cells[0], int((~(treated & post)).sum())
+    if min(cells) == 0:
+        return _result(None, (None, None), None, None, n_post, n_other)
     y = d[col].to_numpy(float)
-    x = sm.add_constant(np.column_stack([treated, post, treated & post]).astype(float))
-    fit = sm.OLS(y, x).fit(cov_type="cluster", cov_kwds={"groups": week_ids(d["date"])})
-    effect, se = fit.params[3], fit.bse[3]
+    if min(cells) < 2:
+        # 任一格子不到兩天時，飽和模型在該格的殘差必為零，群聚標準誤無法估計該格變異
+        effect = _did_means(y, treated, post)
+        ci, p1 = (None, None), None
+    else:
+        x = sm.add_constant(np.column_stack([treated, post, treated & post]).astype(float))
+        fit = sm.OLS(y, x).fit(cov_type="cluster", cov_kwds={"groups": week_ids(d["date"])})
+        effect, se = fit.params[3], fit.bse[3]
+        ci, p1 = (float(effect - 1.96 * se), float(effect + 1.96 * se)), fit.pvalues[3]
     dates = d["date"].to_numpy()
     fakes, length = placebo_reforms(d["date"])
-    before = dates < np.datetime64(pd.Timestamp(REFORM))
+    before = dates < np.datetime64(cut)
     fake_b = []
     for f in fakes:
         win = before & (dates < np.datetime64(f + length))
@@ -132,9 +156,8 @@ def _did(d: pd.DataFrame, col: str, treated_day: int) -> dict:
         fake_b.append(_did_means(y[win], treated[win], fp[win]))
     fake_b = np.array(fake_b)
     fake_b = fake_b[np.isfinite(fake_b)]  # 樣本太少時假改制日的格子是空的，不能留在分母
-    p2 = (1 + int((np.abs(fake_b) >= abs(effect) - 1e-12).sum())) / (1 + len(fake_b))
-    return _result(effect, (float(effect - 1.96 * se), float(effect + 1.96 * se)), fit.pvalues[3], p2,
-                   (treated & post).sum(), (~(treated & post)).sum())
+    p2 = None if len(fake_b) == 0 else (1 + int((np.abs(fake_b) >= abs(effect) - 1e-12).sum())) / (1 + len(fake_b))
+    return _result(effect, ci, p1, p2, n_post, n_other)
 
 
 def did(df: pd.DataFrame, col: str = "m") -> dict:

@@ -61,7 +61,6 @@ a:hover { text-decoration-color: currentColor; }
 a:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
 [id] { scroll-margin-top: 1.25rem; }
 code { font-family: var(--mono); font-size: 0.875em; background: var(--band); padding: 0.1em 0.35em; border-radius: 3px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
 .wrap { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
 p, li, dd { text-wrap: pretty; }
@@ -69,7 +68,6 @@ p, li, dd { text-wrap: pretty; }
 .nw { white-space: nowrap; }
 /* Short display lines break between phrases; the long headline does so only on a wide measure */
 .dek, h2, h3, .exhibit-title, .query dd, table.stat th { word-break: keep-all; overflow-wrap: break-word; }
-table.stat thead .sub { word-break: normal; }
 @media (min-width: 561px) {
   .headline { word-break: keep-all; overflow-wrap: break-word; }
 }
@@ -103,8 +101,7 @@ h3 { font-size: 1.125rem; line-height: 1.5; margin: 2.5rem 0 0.5rem; }
 .legend { display: flex; flex-wrap: wrap; gap: 0.1rem 1.25rem; margin: 0.35rem 0 0.25rem; padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-2); }
 .key { display: inline-block; width: 1rem; height: 2px; border-radius: 1px; vertical-align: middle; margin-right: 0.45em; position: relative; top: -1px; }
 .k-a { background: var(--a); }
-.k-b { background: var(--b); }
-.k-market { background: var(--ink); }
+.k-b { background: repeating-linear-gradient(to right, var(--b) 0 6px, transparent 6px 10px); }
 .source { font-size: 0.8125rem; line-height: 1.6; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 0.45rem; margin: 0.4rem 0 0.9rem; }
 .summary { margin: 0 0 0.75rem; }
 .tableview { margin: 0 0 0.5rem; }
@@ -119,20 +116,14 @@ h3 { font-size: 1.125rem; line-height: 1.5; margin: 2.5rem 0 0.5rem; }
 .chart svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
 .hit { fill: transparent; }
 .grid { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
-.baseline { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
 .day0 { stroke: var(--ink-3); stroke-width: 1; shape-rendering: crispEdges; }
 .tick { fill: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
-.day0-label { fill: var(--ink-2); font-size: 12px; }
 .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .s-a { stroke: var(--a); }
-.s-b { stroke: var(--b); }
-.s-market { stroke: var(--ink); }
+.s-b { stroke: var(--b); stroke-dasharray: 6 4; stroke-linecap: butt; }
 .dot { stroke: var(--paper); stroke-width: 2; }
 .d-a { fill: var(--a); }
 .d-b { fill: var(--b); }
-.d-market { fill: var(--ink); }
-.end-name { fill: var(--ink); font-size: 12.5px; font-weight: 600; }
-.end-val { fill: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .cross { pointer-events: none; }
 .cross line { stroke: var(--ink-3); stroke-width: 1; shape-rendering: crispEdges; }
 .tip { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; min-width: 8.5rem; padding: 0.45rem 0.65rem 0.5rem; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; box-shadow: var(--shadow); font-size: 0.8125rem; line-height: 1.5; }
@@ -149,18 +140,12 @@ table.stat { width: 100%; border-collapse: collapse; font-size: 0.875rem; line-h
 table.stat th, table.stat td { padding: 0.45rem 0.6rem; text-align: right; vertical-align: top; }
 table.stat th:first-child, table.stat td:first-child { text-align: left; }
 table.stat thead th { font-size: 0.8125rem; font-weight: 600; color: var(--ink-2); vertical-align: bottom; border-bottom: 1px solid var(--ink); background: var(--band); }
-table.stat thead .sub { display: block; font-weight: 400; color: var(--ink-3); font-size: 0.75rem; }
 table.stat tbody th { font-weight: 400; white-space: nowrap; }
 table.stat tr.group th { background: var(--band-2); font-weight: 700; color: var(--ink); }
 table.stat tbody tr + tr:not(.group) > * { border-top: 1px solid var(--grid); }
 table.stat .v { display: block; white-space: nowrap; }
 table.stat .p { display: block; font-size: 0.75rem; color: var(--ink-3); white-space: nowrap; }
 table.stat .sig { color: var(--ink); font-weight: 700; }
-table.stat td:target { background: var(--mark); box-shadow: inset 0 0 0 2px var(--ink); }
-@media (prefers-reduced-motion: no-preference) {
-  table.stat td:target { animation: mark-fade 2.6s ease-out 0.9s forwards; }
-  @keyframes mark-fade { to { background-color: transparent; } }
-}
 
 /* Reading column for methods */
 .terms { margin: 0.5rem 0 1rem; }
@@ -169,7 +154,6 @@ table.stat td:target { background: var(--mark); box-shadow: inset 0 0 0 2px var(
 .prose ul { margin: 0.25rem 0 1rem; padding-left: 1.25rem; }
 .prose li { margin: 0.4rem 0; }
 .prose li::marker { color: var(--ink-3); }
-.note { font-size: 0.875rem; color: var(--ink-2); }
 .error { border: 1px solid var(--ink); padding: 0.75rem 1rem; border-radius: 6px; }
 
 footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75rem; font-size: 0.875rem; color: var(--ink-2); }
@@ -187,18 +171,12 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   table.stat { font-size: 0.8125rem; }
   table.stat th, table.stat td { padding: 0.4rem 0.3rem; }
   table.stat thead th { font-size: 0.75rem; }
-  table.stat thead .sub { font-size: 0.6875rem; }
   table.stat tbody th { white-space: normal; }
 }
 @media (forced-colors: active) {
-  .line, .s-a, .s-b, .s-market { stroke: CanvasText; }
-  .s-b { stroke-dasharray: 6 4; }
+  .line, .s-a, .s-b { stroke: CanvasText; }
   .key { forced-color-adjust: none; }
 }
-.thin { stroke-width: 1.5; }
-.pick { margin: 0.5rem 0 0.25rem; font-size: 0.875rem; color: var(--ink-2); }
-.pick select { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--axis); border-radius: 6px; padding: 0.3rem 0.5rem; margin-left: 0.35rem; min-height: 2.25rem; }
-.pick select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tip[hidden] { display: none; }
 .band { fill: var(--band); }
 .band-label { fill: var(--ink-3); font-size: 12px; }
@@ -214,7 +192,6 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 @media (max-width: 560px) { .exhibit-head { flex-wrap: wrap; row-gap: 0; } }
 #ttests td:last-child { white-space: nowrap; }
 @media (max-width: 560px) {
-  #ttests th:nth-child(5), #ttests td:nth-child(5) { display: none; }
   #ttests td .p { font-size: 0.6875rem; }
 }
 </style>
@@ -310,7 +287,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
     <figure class="exhibit">
       <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 1</span>結算日比平常日多往目標靠多少</span><span class="unit">單位見註</span></figcaption>
       <div class="table-scroll" id="ttests"></div>
-      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。例外：「收在目標半個間距內」是比例差，單位是百分點，而且沒有排除 13:00 離目標不到 0.05 個間距的日子，所以天數比主要檢定多；「扣掉午後漂移」的第一個 p 來自以週為群的迴歸；「改用指數的基點」單位是基點（萬分之一）；「集中度」是未平倉集中度每多 10 個百分點，拉近幅度多多少。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次，結算日波動比較大時這個 p 值會偏小，所以要兩個都過才算；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
+      <p class="source">資料來源同圖 2。單位是履約價間距，正的表示往目標靠，括號是 95% 信賴區間。第一個 p 值多半來自 Welch t 檢定，區間來自以週為單位重抽的拔靴法；例外：「收在目標半個間距內」是比例差（單位：百分點，用兩比例 z 檢定），而且沒有排除 13:00 離目標不到 0.05 個間距的日子，所以天數比主要檢定多；「未平倉越集中，拉得越多？」是集中度每多 10 個百分點的斜率，用 HC1 迴歸標準誤；星期五改制各列（含星期四）和「扣掉結算日午後漂移」用依週群聚的 OLS 標準誤，這幾列迴歸檢定的信賴區間也由標準誤以常態近似算出；改制檢定若任一格子不到 2 天，標準誤無法估計，區間與第一個 p 值以「—」表示。「改用指數的基點當單位」單位是基點（萬分之一）。第二個 p 值：主要和穩健性檢定是同一年內隨機重排結算日標籤 10,000 次，結算日波動比較大時這個 p 值會偏小，所以要兩個都過才算；改制檢定是把改制日換成 2018 年以後的假日期；集中度是同一年內重排集中度。</p>
     </figure>
   </section>
 
@@ -356,9 +333,9 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
     <h3>看到結果之後改過的地方</h3>
     <ul>
-      <li>外部審閱之後：加了「外部審閱後加的檢查」那一節和表 2，也修正了一句話。原本寫「想推結算價就得在最後半小時推」，但 13:00 以前把指數推到位、再守住也有效。事先定的結論都沒有變。</li>
-      <li>之後再檢查時發現，星期五放假、順延到星期一或星期二的結算日，被算進了星期五改制檢定的對照組。現在把它們拿掉，星期五那幾列的估計值大約變動 0.01 個間距，結論都沒有變。</li>
       <li>結算價的時段：原本把 13:00:00 那一筆也算進平均。寫論文時查期交所的規則原文，是「13:00（不含）至 13:25（含）」。改過之後，自己算的結算價四捨五入，跟官方 795 天全部一模一樣；改之前只有約九成三一樣。所有數字都重算，結論沒有變，數字只在小數第三位動。</li>
+      <li>外部審閱之後：加了「外部審閱後加的檢查」那一節和表 2，也修正了一句話。原本寫「想推結算價就得在最後半小時推」，但 13:00 以前把指數推到位、再守住也有效。事先定的結論都沒有變。</li>
+      <li>之後再檢查時發現，假日順延的結算日曾留在星期五改制檢定的對照組、圖 3、改制前星期五與改制後星期四裡，星期四的改制切點也慢了一天（2025-07-10 星期四的最近契約就已換成星期五週選）；此外，當改制檢定任一格子不到 2 天時，群聚標準誤無法估計該格變異。現在已一致排除假日順延的結算日、對齊星期四切點，並在格子不到 2 天時以「—」省略區間與第一個 p 值；所有結論都沒有變。</li>
     </ul>
 
     <h3>資料</h3>
@@ -369,7 +346,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
       <li id="li-check"></li>
     </ul>
     <figure class="exhibit">
-      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 2</span>樣本怎麼篩出來、長什麼樣子</span><span class="unit">單位：天、點</span></figcaption>
+      <figcaption class="exhibit-head"><span class="exhibit-title"><span class="exhibit-no">表 2</span>樣本怎麼篩出來、長什麼樣子</span><span class="unit">單位：天、點、%</span></figcaption>
       <div class="table-scroll" id="tsample"></div>
       <p class="source">篩選規則依序套用，每一列是套用後剩下的天數。下半部是主要樣本的平均；「篩距離前的中位數」用的是通過前四條規則的所有日子。</p>
     </figure>
@@ -390,7 +367,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
   <p><a href="txo-expiry-pinning.pdf">Working paper（英文，PDF）</a>：方法、文獻和每一項檢定的完整結果。</p>
   <p>這是研究練習，不是投資建議。</p>
   <p>資料截至 2026-11-30。這頁不需要連網：所有數字都在 <code>data.js</code>，由 <code>uv run python run.py</code> 從原始資料重新算出。</p>
-  <p>作者：droppey。程式碼、資料處理和測試都在 <a href="https://github.com/droppey/txo-expiry-pinning">GitHub</a>。</p>
+  <p>作者：droppey。程式碼、資料處理和測試都在 <a href="https://github.com/droppey/txo-expiry-pinning" rel="noopener">GitHub</a>。</p>
 </footer>
 
 </div>
@@ -408,15 +385,17 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
   // ---------- formatting ----------
   function num(x, dec, plus) {
+    if (x == null) return "—";
     var s = Math.abs(x).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
     if (!/[1-9]/.test(s)) return s;
     return (x < 0 ? MINUS : plus ? "+" : "") + s;
   }
   function gap(x) { return num(x, 3, true); }
-  function pval(p) { return p == null ? "—" : p < 0.001 ? "<0.001" : p.toFixed(3); }
+  function pct(x) { return x == null ? "—" : num(x * 100, 1) + "%"; }
+  function pval(p) { return p == null ? "—" : p < 0.001 ? "< 0.001" : p.toFixed(3); }
   function pe(p) { return p == null ? "—" : p < 0.001 ? "< 0.001" : "= " + p.toFixed(3); }
   function both(t) { return "p " + pe(t.p1) + " 和 " + pval(t.p2); }
-  function ci(t, f) { f = f || gap; return f(t.ci_low) + " 到 " + f(t.ci_high); }
+  function ci(t, f) { f = f || gap; return t.ci_low == null || t.ci_high == null ? "—" : f(t.ci_low) + " 到 " + f(t.ci_high); }
 
   // ---------- DOM ----------
   function h(tag, cls, text) {
@@ -646,7 +625,6 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
   // ---------- figure 2 ----------
   var Dd = S.distribution, mids = Dd.edges.slice(0, -1).map(function (e, i) { return (e + Dd.edges[i + 1]) / 2; });
-  var pct = function (v) { return num(v * 100, 1) + "%"; };
   function fig2() {
     lines($("c2"), {
       x: mids, height: 250, zero: true, yTick: function (v) { return num(v * 100, 0) + "%"; },
@@ -707,8 +685,12 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
   // ---------- table 1 ----------
   function cells(name, sub, t, n) {
-    var f = t === T.landing ? function (v) { return num(v * 100, 1, true); } : t === T.dose ? function (v) { return gap(v / 10); } : gap;
-    return { bold: t.significant, cells: [[name, sub], [f(t.effect), "（" + f(t.ci_low) + " 到 " + f(t.ci_high) + "）"], pval(t.p1), pval(t.p2), n, t.significant ? "顯著" : "不顯著"] };
+    var f = t === T.landing ? function (v) { return v == null ? "—" : num(v * 100, 1, true); }
+          : t === T.dose ? function (v) { return v == null ? "—" : gap(v / 10); }
+          : gap;
+    var range = t.ci_low == null || t.ci_high == null ? "—" : "（" + f(t.ci_low) + " 到 " + f(t.ci_high) + "）";
+    var verdict = t.p1 == null || t.p2 == null ? "—" : t.significant ? "顯著" : "不顯著";
+    return { bold: t.significant, cells: [[name, sub], [f(t.effect), range], pval(t.p1), pval(t.p2), n, verdict] };
   }
   var rows = [];
   [["main", "主要"], ["secondary", "次要"], ["robust", "穩健性（主要檢定換個做法）"], ["exploratory", "事後探索（看到結果後才加的）"]].forEach(function (g) {
@@ -726,15 +708,15 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
 
   // ---------- outside review ----------
   var SU = S.summary, ND = T.net_of_drift, MO = T.monthly_expiry, WK = T.weekly_expiry, LK = T.local_k, FL = T.friday_did_local, BP = T.main_bps;
-  function pct(x) { return num(x * 100, 1) + "%"; }
-  $("s-drift").textContent = "結算日午後漂移：結算日下午整體比平常日多漲 " + gap(ND.drift.effect) + " 個間距（p = " + pval(ND.drift.p1) + "），這是真的。但目標在指數上方的日子，結算日占 " +
+  $("s-drift").textContent = "結算日午後漂移：結算日下午整體比平常日多漲 " + gap(ND.drift.effect) + " 個間距（p " + pe(ND.drift.p1) + "），這是真的。但目標在指數上方的日子，結算日占 " +
     pct(SU.expiry.above) + "、平常日占 " + pct(SU.other.above) + "，都差不多一半，所以漂移幾乎沒有影響主要結果。把上方和下方的日子各給一半權重、扣掉漂移後，結算日多往目標靠 " +
     gap(ND.effect) + " 個間距，區間 " + ci(ND) + "（" + both(ND) + "），跟主要檢定幾乎一樣。";
   $("s-monthly").textContent = "月選和週選分開：月選結算日（期貨也在同一天、用同樣的平均結算，部位比較大）是 " + gap(MO.effect) + "，共 " + MO.n_expiry + " 天（" + both(MO) +
     "）；週選結算日是 " + gap(WK.effect) + "（" + both(WK) + "）。兩個都沒有同時通過兩種檢定，方向也跟主要結果一樣。";
   $("s-local").textContent = "目標改成 13:00 附近：未平倉最多的常是深價外賣權，結算那天下午幾乎沒人需要為它避險；文獻講的釘住效果，靠的是價平附近的選擇權。改用 13:00 指數上下 5 個間距內未平倉最多的履約價，樣本回到 " +
     num(LK.n_expiry, 0) + " 個結算日、" + num(LK.n_other, 0) + " 個平常日，近幾年也包含在內，結果是 " + gap(LK.effect) + "，區間 " + ci(LK) + "（" + both(LK) + "）。用這個目標重做星期五改制，改制後有 " +
-    FL.n_expiry + " 個星期五，結果是 " + gap(FL.effect) + "，區間 " + ci(FL) + "（" + both(FL) + "）：改制後星期五沒有更靠近目標。";
+    FL.n_expiry + " 個星期五，結果是 " + gap(FL.effect) + "，區間 " + ci(FL) + "（" + both(FL) + "）：改制後星期五沒有更靠近目標；換成星期四是 " +
+    gap(FL.thursday.effect) + "（" + both(FL.thursday) + "）。跟全部日子的改制檢定一樣，這個檢定的第二個 p 值（未標準化的假改制日比較）沒有參考價值，因為 2025、2026 年的波動比改制前的假日期期間大很多。";
   $("s-bps").textContent = "換單位：履約價間距多半一直是 50 點，指數卻漲了好幾倍，所以一個間距占指數的比例越來越小，近幾年的數字也越來越吵。改用指數的基點（萬分之一）當單位，等於讓早期的日子權重變大，結果是 " +
     num(BP.effect, 2, true) + " 個基點，區間 " + ci(BP, function (v) { return num(v, 2, true); }) + "（" + both(BP) + "），同時通過兩種檢定，但方向是遠離目標，不是靠近。跟穩健性檢定裡那幾個負的結果一樣，這不是被拉近的證據；它也是 " +
     S.tests.filter(function (t) { return t.role === "exploratory"; }).length + " 個事後檢查之一，要同樣保守地看。";
@@ -745,7 +727,7 @@ footer { margin-top: 4rem; border-top: 2px solid var(--ink); padding-top: 0.75re
             ["13:00 到結算價的移動，平均", "move_mean", 2], ["13:00 到結算價的移動，標準差", "move_sd", 1]];
   table($("tsample"), ["", "結算日", "平常日"], [{ group: "每條規則之後剩下的天數" }].concat(
     S.filters.map(function (f) { return { cells: [FS[f.step], num(f.expiry, 0), num(f.other, 0)] }; }),
-    [{ group: "主要樣本，單位：點" }],
+    [{ group: "主要樣本（單位：點；比例列為 %）" }],
     SR.map(function (r) {
       var f = function (v) { return r[2] < 0 ? pct(v) : num(v, r[2]); };
       return { cells: [r[0], f(SU.expiry[r[1]]), f(SU.other[r[1]])] };

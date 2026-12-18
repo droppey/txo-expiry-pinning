@@ -49,7 +49,6 @@ def test_did_series_has_both_groups():
     assert len(s["month"]) == len(s["friday"]) == len(s["mon_tue"]) and s["month"][0] == "2023-01"
 
 
-@pytest.mark.filterwarnings("ignore:The design matrix is rank-deficient")  # 主要樣本的改制後星期五被清空，正是要測的情況
 def test_did_series_uses_all_days_like_the_exploratory_did():
     days = fake_days()
     far = days.index[(days.weekday == 4) & (days.date >= "2025-07-11")]
@@ -58,6 +57,21 @@ def test_did_series_uses_all_days_like_the_exploratory_did():
     s = export.clean(export.build(days, stats.all_tests(days, n_perm=20, n_boot=20), {"mde_g": 0.12}, "2026-11-18",
                                   [("13:00:00", 100.0)]))["did_series"]
     assert 9.0 in s["friday"]
+
+
+def test_did_series_excludes_holiday_shifted_expiries():
+    days = fake_days()
+    mon_shift = days.index[(days.weekday == 0) & (days.date >= "2025-08-01") & (days.date < "2025-09-01")][0]
+    fri_shift = days.index[(days.weekday == 4) & (days.date >= "2024-02-01") & (days.date < "2024-03-01")][0]
+    days.loc[[mon_shift, fri_shift], "d0"] = 1.0
+    days.loc[[mon_shift, fri_shift], "expiry"] = True
+    days.loc[[mon_shift, fri_shift], "m"] = 999.0
+    ticks = [("13:00:00", 100.0)]
+    base = export.clean(export.build(days.drop([mon_shift, fri_shift]), [], {"mde_g": 0.12}, "2026-11-18", ticks))["did_series"]
+    got = export.clean(export.build(days, [], {"mde_g": 0.12}, "2026-11-18", ticks))["did_series"]
+    assert got == base
+    assert abs(got["mon_tue"][got["month"].index("2025-08")]) < 10
+    assert abs(got["friday"][got["month"].index("2024-02")]) < 10
 
 
 def test_clean_rounds_and_has_no_nan():

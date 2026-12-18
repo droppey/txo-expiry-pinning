@@ -182,3 +182,43 @@ def test_did_leaves_holiday_shifted_expiries_out_of_the_controls():
     df.loc[shifted, "m"] = 50.0  # would move the estimate a lot if it stayed a control day
     r = stats.did(df)
     assert r["n_other"] == base["n_other"] - 3 and r["effect"] == pytest.approx(stats.did(df.drop(shifted))["effect"])
+
+
+def test_did_thursday_excludes_holiday_shifted_expiries():
+    df = fake(seed=3)
+    pre_thu = df.index[(df["weekday"] == 3) & (df["date"] < pd.Timestamp("2025-07-10"))][:2]
+    post_thu = df.index[(df["weekday"] == 3) & (df["date"] >= pd.Timestamp("2025-07-10"))][:2]
+    pre_fri = df.index[(df["weekday"] == 4) & (df["date"] < pd.Timestamp("2025-07-11"))][:2]
+    shifted = pre_thu.union(post_thu).union(pre_fri)
+    base = stats.did(df)
+    df.loc[shifted, "expiry"] = True
+    df.loc[shifted, "m"] = 50.0
+    r = stats.did(df)
+    dropped = stats.did(df.drop(shifted))
+    assert r["thursday"]["n_expiry"] == base["thursday"]["n_expiry"] - len(post_thu)
+    assert r["thursday"]["effect"] == pytest.approx(dropped["thursday"]["effect"])
+    assert r["effect"] == pytest.approx(dropped["effect"])
+
+
+def test_did_thursday_starts_post_on_day_before_reform():
+    df = fake(seed=3)
+    base = stats.did(df)["thursday"]
+    expected_n = int(((df["weekday"] == 3) & (df["date"] >= pd.Timestamp("2025-07-10")) & ~df["expiry"]).sum())
+    assert base["n_expiry"] == expected_n
+    df.loc[df["date"] == pd.Timestamp("2025-07-10"), "m"] += 100.0
+    shifted = stats.did(df)["thursday"]
+    assert shifted["effect"] - base["effect"] == pytest.approx(100.0 / expected_n)
+
+
+def test_did_guards_cells_with_fewer_than_two_observations():
+    df = fake(seed=3)
+    post_fri = df.index[(df["weekday"] == 4) & (df["date"] >= pd.Timestamp("2025-07-11"))]
+    one = stats.did(df.drop(post_fri[1:]))
+    assert one["n_expiry"] == 1 and one["effect"] is not None and np.isfinite(one["effect"])
+    assert one["ci_low"] is None and one["ci_high"] is None and one["p1"] is None and one["significant"] is False
+    zero = stats.did(df.drop(post_fri))
+    assert zero["n_expiry"] == 0 and zero["effect"] is None and zero["p1"] is None and zero["p2"] is None
+    assert zero["ci_low"] is None and zero["ci_high"] is None and zero["significant"] is False
+    post_ctrl = df.index[df["weekday"].isin([0, 1]) & (df["date"] >= pd.Timestamp("2025-07-11"))]
+    one_ctrl = stats.did(df.drop(post_ctrl[1:]))
+    assert one_ctrl["ci_low"] is None and one_ctrl["ci_high"] is None and one_ctrl["p1"] is None and one_ctrl["significant"] is False

@@ -144,3 +144,8 @@ def test_no_quote_by_1300_is_flagged_not_a_crash():
     r = measure.day_row(T("2025-07-02"), False, oi((100.0, 50, 50), (105.0, 1, 1)), 100.0,
                         ticks(5, start="13:00:05", close=100.0))
     assert r["gap_flag"] is True and math.isnan(r["m"])
+
+
+def test_empty_ticks_is_flagged_not_a_crash():
+    r = measure.day_row(T("2025-07-02"), False, BOOK, 100.0, [])
+    assert r["gap_flag"] is True and math.isnan(r["i1300"]) and math.isnan(r["s"]) and math.isnan(r["m"])

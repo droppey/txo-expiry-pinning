@@ -51,6 +51,8 @@ def concentration(oi: pd.DataFrame, k: float) -> float:
 
 def settlement_mean(ticks: list[tuple[str, float]]) -> float:
     """TAIFEX's rule: every quote after 13:00:00 up to 13:25:00, plus the last (closing) quote, simple average."""
+    if not ticks:
+        return math.nan
     inside = [v for t, v in ticks if SETTLE_FROM < t <= SETTLE_TO]
     return (sum(inside) + ticks[-1][1]) / (len(inside) + 1)
 
@@ -79,7 +81,8 @@ def _move(i1300: float, s: float, k: float, g: float) -> float:
 
 def day_row(day: pd.Timestamp, is_expiry: bool, oi: pd.DataFrame | None, prev_close: float,
             ticks: list[tuple[str, float]]) -> dict:
-    i1300, s = index_at_1300(ticks), settlement_mean(ticks)
+    i1300 = index_at_1300(ticks)
+    s = settlement_mean(ticks) if ticks else math.nan
     # 沒有 13:30 收盤或沒有 13:00 以前的價，結算價就算不準：13:25 的價會被當成收盤算兩次
     broken = not ticks or ticks[-1][0] != CLOSE or math.isnan(i1300)
     row = {"date": day, "expiry": bool(is_expiry), "weekday": day.day_of_week, "i1300": i1300, "s": s,

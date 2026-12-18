@@ -54,8 +54,9 @@ def build(days: pd.DataFrame, tests: list[dict], mde: dict, example_date: str,
     wide = stats.sample(days, d0_max=None)  # 跟事後探索的 DiD 用同一個樣本
     month = wide["date"].dt.strftime("%Y-%m")
     recent = wide[month >= DID_FROM]
-    fri = recent[recent["weekday"] == 4].groupby(month)["m"].mean()
-    mon_tue = recent[recent["weekday"].isin([0, 1])].groupby(month)["m"].mean()
+    post = recent["date"] >= pd.Timestamp(REFORM)
+    fri = recent[(recent["weekday"] == 4) & (post | ~recent["expiry"])].groupby(month)["m"].mean()
+    mon_tue = recent[recent["weekday"].isin([0, 1]) & ~recent["expiry"]].groupby(month)["m"].mean()
     months = sorted(set(month[month >= DID_FROM]))
     return {
         "meta": {"start": f"{days['date'].min():%Y-%m-%d}", "end": f"{days['date'].max():%Y-%m-%d}",
